@@ -1672,13 +1672,11 @@ fn extension_json(relay: bool, state: Option<&Value>) -> Value {
             "published": null,
             "verdict": "unknown",
             "behindPublished": null,
-            "hint": "the extension did not report its version (it predates version reporting); \
-                     update it from chrome://extensions",
+            "hint": connect::update_instruction(),
             "pendingUpdate": pending,
         });
     };
-    // Ask the Web Store only when the live build is behind the bundled one,
-    // as doctor does; the answer is cached for twelve hours.
+    // The fork compares with its bundled version without querying the store.
     let store = if crate::upgrade::version_is_newer(bundled, &live) {
         connect::cached_store_extension_version()
     } else {
@@ -1709,11 +1707,7 @@ fn extension_json(relay: bool, state: Option<&Value>) -> Value {
         connect::ExtVersionVerdict::BehindBundledStoreUnknown => (
             "behind_bundled_published_unknown",
             None,
-            Some(
-                "if a newer build is published: chrome://extensions \u{2192} Developer mode \
-                 \u{2192} Update"
-                    .to_string(),
-            ),
+            Some(connect::update_instruction()),
         ),
     };
     let hint = hint.or_else(|| {

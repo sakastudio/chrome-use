@@ -818,7 +818,7 @@ still require the renderer main thread to respond.
 On the extension relay, `tab inspect` requires ab-connect 0.5.16 or newer. A
 failed `tab select` liveness probe does not by itself prove that the renderer is
 unresponsive. If the warning reports an older or unknown live extension
-version, update or reload ab-connect at `chrome://extensions`, then retry.
+version, see `core/installation` for the manual fork update. Reload the unpacked extension and retry.
 
 ## Frames
 

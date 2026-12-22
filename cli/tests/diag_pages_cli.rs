@@ -927,12 +927,12 @@ fn exit_two_when_nothing_is_connected() {
 }
 
 #[test]
-fn an_extension_behind_the_published_one_says_how_to_update() {
+fn an_older_extension_gets_the_manual_fork_guide_even_with_a_stale_store_cache() {
     let mut b = relay_profile();
     b.version = "0.5.20".to_string();
     let (_fake, url) = Fake::start(b);
     let env = relay_env(&url);
-    // The published version, as the twelve-hour cache holds it (no network).
+    // A cache left by another version of the CLI must not select a store update.
     std::fs::write(
         env.relay.path().join("store-ext-version"),
         bundled_version(),
@@ -942,14 +942,14 @@ fn an_extension_behind_the_published_one_says_how_to_update() {
     assert_eq!(code, 0, "{doc}");
     let ext = &doc["extension"];
     assert_eq!(ext["version"], "0.5.20");
-    assert_eq!(ext["published"], bundled_version());
-    assert_eq!(ext["verdict"], "behind_published", "{ext}");
-    assert_eq!(ext["behindPublished"], true);
+    assert!(ext["published"].is_null());
+    assert_eq!(ext["verdict"], "behind_bundled_published_unknown", "{ext}");
+    assert!(ext["behindPublished"].is_null());
     assert!(
         ext["hint"]
             .as_str()
             .unwrap()
-            .contains("chrome://extensions"),
+            .contains("docs/fork/README.md"),
         "{ext}"
     );
 }

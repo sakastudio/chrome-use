@@ -128,8 +128,7 @@ page that did not answer. `tab inspect <ref>` reads browser-level target metadat
 the *browser* connection — it can succeed while driving that tab still fails,
 so a successful inspect is not evidence the tab is drivable. An outdated or
 unknown ab-connect version can also make the probe channel unavailable;
-`tab inspect` requires ab-connect 0.5.16 or newer, so update or reload it from
-`chrome://extensions` and retry.
+`tab inspect` requires ab-connect 0.5.16 or newer, so follow the manual fork update in `core/installation`, reload the unpacked extension, and retry.
 
 **`tab list` marks the active tab with ⚠ instead of →**
 The session still points at that tab, but the extension relay reports it

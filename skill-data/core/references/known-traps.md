@@ -102,9 +102,8 @@ gone.
 
 On extension-connected Chrome, `tab inspect` requires ab-connect 0.5.16 or
 newer. A failed liveness probe is not proof that the renderer is unresponsive.
-If the warning says the live extension is behind the bundled version, open
-`chrome://extensions`, update or reload ab-connect, and retry before diagnosing
-the page.
+If the warning says the live extension is behind the bundled version, follow the manual update in `core/installation`, reload the unpacked extension,
+and retry before diagnosing the page.
 
 `tab duplicate [ref] [--label <name>]` is available only through the
 extension-connected real Chrome path. It calls Chrome's native Duplicate tab

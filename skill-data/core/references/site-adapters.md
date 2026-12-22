@@ -6,6 +6,8 @@ function that hits the site's own JSON API *from inside your logged-in tab* and 
 clean structured data — no clicking, no scraping, no screenshots. It's the same idea as
 `eval`, packaged per-site.
 
+The following commands use a reviewed adapter that is already installed.
+
 ```bash
 chrome-use site list                         # what's installed (github/issues, reddit/search, …)
 chrome-use site info github/issues           # an adapter's args + which domain it runs on

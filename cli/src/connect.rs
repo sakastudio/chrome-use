@@ -3642,10 +3642,6 @@ pub(crate) fn extension_update_from_state(state: &serde_json::Value) -> Option<s
     }))
 }
 
-fn seconds(ms: u64) -> String {
-    format!("{}s", ms.div_ceil(1000))
-}
-
 /// The extension's last Web Store update check, for `doctor` (#524): it
 /// tells "Chrome never found an update" from "one is waiting". `None` when
 /// the extension predates reporting it.
@@ -3721,73 +3717,11 @@ pub fn update_notice(update: Option<&serde_json::Value>) -> Option<UpdateNotice>
     {
         return None;
     }
-    let number = |key| update.get(key).and_then(|v| v.as_u64()).unwrap_or(0);
-    let target = update
-        .get("version")
-        .and_then(|v| v.as_str())
-        .filter(|v| !v.is_empty())
-        .map(|v| format!(" {v}"))
-        .unwrap_or_default();
-    let tabs = |n: u64| format!("{n} attached tab{}", if n == 1 { "" } else { "s" });
-    let reload = "reload the chrome-use extension at chrome://extensions";
-    if update.get("appliesWhen").and_then(|v| v.as_str()) == Some("noAttachedTab") {
-        // ab-connect 0.5.34: an attached tab holds the update back until it is
-        // released, however long that takes.
-        let attached = number("attachedTabs");
-        if attached == 0 {
-            return Some(UpdateNotice {
-                blocked: false,
-                message:
-                    "extension update downloaded; it applies within a minute (no tab is attached)"
-                        .into(),
-                fix: None,
-            });
-        }
-        return Some(UpdateNotice {
-            blocked: true,
-            message: format!(
-                "extension update downloaded but held back by {}: this extension version applies an update only when no tab is attached",
-                tabs(attached)
-            ),
-            fix: Some(format!(
-                "chrome-use close --all   # ends the sessions holding the tabs; or {reload}"
-            )),
-        });
-    }
-    let grace = seconds(
-        update
-            .get("appliesAfterIdleMs")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(60_000),
-    );
-    let attached = number("attachedTabs");
-    let release = if attached > 0 {
-        format!(
-            "; {} {} released then and re-attached on the next command",
-            tabs(attached),
-            if attached == 1 { "is" } else { "are" }
-        )
-    } else {
-        String::new()
-    };
-    let message = match update.get("reason").and_then(|v| v.as_str()) {
-        Some("command_in_flight") => format!(
-            "extension update{target} downloaded; waits for {} command{} in flight, then applies after {grace} without commands{release}",
-            number("commandsInFlight"),
-            if number("commandsInFlight") == 1 { "" } else { "s" },
-        ),
-        Some("recent_activity") => format!(
-            "extension update{target} downloaded; applies in about {} once chrome-use has sent no command for {grace}{release}",
-            seconds(number("appliesInMs")),
-        ),
-        _ => format!("extension update{target} downloaded; applying now"),
-    };
     Some(UpdateNotice {
-        blocked: false,
-        message,
-        fix: Some(format!(
-            "nothing to do, it applies on its own; to apply it now, {reload}"
-        )),
+        blocked: true,
+        message: "A connected extension reported a store update. The fork uses manual updates."
+            .into(),
+        fix: Some(update_instruction()),
     })
 }
 
@@ -6357,37 +6291,15 @@ printf '%s\000' "$HOME" "${CHROME_USE_RELAY_DIR-__unset__}" "$@"
         );
     }
 
-    /// #524: `status`/`doctor` say when a downloaded update waits and what
-    /// holds it back, for 0.5.35 (applies once quiet), 0.5.34 (applies only
-    /// with nothing attached) and older extensions (say nothing).
     #[test]
-    fn pending_extension_update_is_reported_with_what_blocks_it() {
+    fn legacy_store_updates_only_offer_the_manual_fork_guide() {
         let notice =
             |state: serde_json::Value| update_notice(extension_update_from_state(&state).as_ref());
-        // Older than 0.5.34: no fields, no notice.
-        assert!(extension_update_from_state(&json!({"ownedTabs": [1]})).is_none());
         assert!(notice(json!({"ownedTabs": [1]})).is_none());
-        // Nothing pending.
-        assert!(notice(json!({"updatePending": false, "updateBlockedBy": 2})).is_none());
-        assert!(notice(json!({"update": {"pending": false, "reason": null}})).is_none());
-
-        // 0.5.34 with an attached tab: blocked until released.
-        let n = notice(json!({"updatePending": true, "updateBlockedBy": 2})).unwrap();
-        assert!(n.blocked);
-        assert_eq!(n.message, "extension update downloaded but held back by 2 attached tabs: this extension version applies an update only when no tab is attached");
-        assert_eq!(
-            n.fix.as_deref(),
-            Some("chrome-use close --all   # ends the sessions holding the tabs; or reload the chrome-use extension at chrome://extensions")
-        );
-        let n = notice(json!({"updatePending": true, "updateBlockedBy": 0})).unwrap();
-        assert!(!n.blocked);
-        assert!(n.fix.is_none());
-
-        // 0.5.35: waits for quiet, never blocked for good.
+        assert!(notice(json!({"updatePending": false})).is_none());
+        assert!(notice(json!({"update": {"pending": false}})).is_none());
         let state = |reason: &str, inflight: u64, attached: u64, applies: serde_json::Value| {
             json!({
-                "updatePending": true,
-                "updateBlockedBy": attached,
                 "update": {
                     "pending": true, "version": "0.5.36", "reason": reason,
                     "commandsInFlight": inflight, "attachedTabs": attached,
@@ -6395,25 +6307,14 @@ printf '%s\000' "$HOME" "${CHROME_USE_RELAY_DIR-__unset__}" "$@"
                 },
             })
         };
-        let compact =
-            extension_update_from_state(&state("recent_activity", 0, 1, json!(45000))).unwrap();
-        assert_eq!(compact["appliesWhen"], "idle");
-        assert_eq!(compact["version"], "0.5.36");
-        let n = notice(state("recent_activity", 0, 1, json!(45000))).unwrap();
-        assert!(!n.blocked);
-        assert_eq!(n.message, "extension update 0.5.36 downloaded; applies in about 45s once chrome-use has sent no command for 60s; 1 attached tab is released then and re-attached on the next command");
-        assert_eq!(
-            n.fix.as_deref(),
-            Some("nothing to do, it applies on its own; to apply it now, reload the chrome-use extension at chrome://extensions")
-        );
-        let n = notice(state("command_in_flight", 2, 3, json!(null))).unwrap();
-        assert!(!n.blocked);
-        assert_eq!(n.message, "extension update 0.5.36 downloaded; waits for 2 commands in flight, then applies after 60s without commands; 3 attached tabs are released then and re-attached on the next command");
-        let n = notice(state("idle", 0, 0, json!(0))).unwrap();
-        assert_eq!(
-            n.message,
-            "extension update 0.5.36 downloaded; applying now"
-        );
+        for pending in [
+            json!({"updatePending": true, "updateBlockedBy": 2}),
+            state("recent_activity", 0, 1, json!(45000)),
+        ] {
+            let notice = notice(pending).unwrap();
+            assert!(notice.blocked);
+            assert!(notice.fix.unwrap().contains(crate::fork_policy::GUIDE_URL));
+        }
         // Compact: only the update facts, never the whole state reply.
         let s = serde_json::to_value(RelayHealth {
             extension_update: extension_update_from_state(&state("idle", 0, 0, json!(0))),
