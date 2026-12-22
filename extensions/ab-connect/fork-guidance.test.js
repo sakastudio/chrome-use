@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { FORK_GUIDE_URL } from './fork-policy.js';
@@ -43,10 +43,26 @@ test('the exported fork excludes panel documents and the entry points cannot ope
     for (const file of ['sidepanel.html', 'inspect-frame.html']) {
       assert.equal(existsSync(join(exported, file)), false, file);
     }
-    for (const entry of [manifest.background.service_worker, 'popup.js', 'options.js',
-      manifest.action.default_popup, manifest.options_ui.page]) {
-      assert.doesNotMatch(text(entry), /(?:sidepanel|inspect-frame)\.(?:html|js)|chrome\.sidePanel/, entry);
+    const pending = [manifest.background.service_worker, manifest.action.default_popup,
+      manifest.options_ui.page];
+    const visited = new Set();
+    while (pending.length) {
+      const entry = pending.pop();
+      if (visited.has(entry)) continue;
+      visited.add(entry);
+      const content = readFileSync(join(exported, entry), 'utf8');
+      assert.doesNotMatch(entry, /(?:sidepanel|inspect-frame)\.(?:html|js)/);
+      // The shared bridge still recognizes a sender path. That comparison
+      // cannot open the page or send an agent request.
+      const withoutSenderComparison = content.replace("page === runtime.getURL('sidepanel.html')", '');
+      assert.doesNotMatch(withoutSenderComparison, /(?:sidepanel|inspect-frame)\.(?:html|js)|chrome\.sidePanel/, entry);
+      const paths = entry.endsWith('.html')
+        ? /<script\b[^>]*\bsrc="([^"]+\.js)"/g
+        : /(?:\bfrom\s+|\bimport\s*\(?\s*)['"](\.\.?\/[^'"]+\.js)['"]/g;
+      for (const [, child] of content.matchAll(paths)) pending.push(join(dirname(entry), child));
     }
+    assert.ok(visited.has('version-notice.js'), 'the scan follows worker imports');
+    assert.ok(visited.has('options-permissions.js'), 'the scan follows options scripts');
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
