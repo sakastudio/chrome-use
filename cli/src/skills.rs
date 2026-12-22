@@ -15,6 +15,16 @@ pub(crate) mod install;
 static EMBEDDED_SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../skills");
 static EMBEDDED_SKILL_DATA: Dir = include_dir!("$CARGO_MANIFEST_DIR/../skill-data");
 
+/// Read the reviewed content compiled into this binary, without a disk override.
+pub(crate) fn bundled_skill(name: &str) -> Option<&'static str> {
+    let path = format!("{name}/SKILL.md");
+    EMBEDDED_SKILL_DATA
+        .get_file(&path)
+        .or_else(|| EMBEDDED_SKILLS.get_file(&path))?
+        .contents_utf8()
+}
+
+
 struct SkillInfo {
     name: String,
     description: String,

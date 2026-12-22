@@ -78,37 +78,6 @@ pub(super) async fn handle_models_request(
 
 const SKILL_NAMES: &[&str] = &["chrome-use", "slack", "electron", "dogfood", "agentcore"];
 
-/// Locate the `skills/` directory by walking up from the executable.
-/// Works for npm installs (binary in `bin/`, skills at `../skills/`) and
-/// dev builds (binary deep in `cli/target/`, skills at repo root).
-fn find_skills_dir() -> Option<std::path::PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let real = exe.canonicalize().unwrap_or(exe);
-    let mut dir = real.parent();
-    while let Some(d) = dir {
-        let candidate = d.join("skills");
-        if candidate.join("chrome-use").join("SKILL.md").exists() {
-            return Some(candidate);
-        }
-        dir = d.parent();
-    }
-    None
-}
-
-fn load_skills() -> Vec<(String, String)> {
-    let Some(skills_dir) = find_skills_dir() else {
-        return Vec::new();
-    };
-    SKILL_NAMES
-        .iter()
-        .filter_map(|name| {
-            let path = skills_dir.join(name).join("SKILL.md");
-            let content = std::fs::read_to_string(&path).ok()?;
-            Some((name.to_string(), content))
-        })
-        .collect()
-}
-
 fn strip_frontmatter(s: &str) -> &str {
     if !s.starts_with("---") {
         return s;
@@ -124,10 +93,9 @@ fn strip_frontmatter(s: &str) -> &str {
 pub(crate) fn get_system_prompt() -> &'static str {
     static PROMPT: OnceLock<String> = OnceLock::new();
     PROMPT.get_or_init(|| {
-        let skills = load_skills();
-
         let mut sections = String::new();
-        for (name, content) in &skills {
+        for name in SKILL_NAMES {
+            let content = crate::skills::bundled_skill(name).expect("chat skill must be bundled");
             let body = strip_frontmatter(content);
             sections.push_str(&format!("\n\n<skill name=\"{}\">\n{}\n</skill>", name, body.trim()));
         }
