@@ -17,6 +17,8 @@ scripts/fork/install-cli.sh &&
 "$HOME/.local/bin/chrome-use" extension install
 ```
 
+CLI のガイドをエージェントに別途インストールして使っている場合は、エージェントを再開する前に、導入した fork の絶対パスで `skills install` を実行して案内を更新します。書き込む対象は利用中のエージェントのスキルディレクトリです。`skills get core` の既定は CLI に同梱された版です。
+
 専用のブラウザデータフォルダを使う場合は、登録時に `extension install --user-data-dir <絶対パス>` を渡せます。起動中の別ブラウザの自動検出を止めるには `CHROME_USE_NO_BROWSER_SCAN=1` を登録コマンドに付けます。
 
 拡張の ID は `ciiljdlhdpfckdcfkphgmfalanpdejep` です。現用 CLI 1.5.123 でもこの ID で接続できます。自動更新やアダプター取得をコードで止めているのは fork の CLI です。
@@ -40,6 +42,8 @@ CLI の絶対パスを変えた場合は、新しい CLI で `extension install`
 ## 上流から取り込む
 
 `upstream` のリリースタグを手動で fetch し、前回取り込んだタグからの差分を読みます。拡張の manifest、依存の lockfile、ホストの許可 ID、外部通信やコード実行を増やす変更を確認してから取り込みます。拡張テストと CLI のテスト・release ビルドを行い、別 HOME・別 Chromium プロファイルで操作を確認してから手動で導入します。
+
+取り込み時は `cargo test --release --manifest-path cli/Cargo.toml --test fork_guidance` と拡張テストを実行します。release バイナリで `skills get core` と `skills get core/installation` の出力を読み、手動導入手順を指していることを確認します。停止した更新処理に加え、CLI や拡張の案内から上流版を導入できるようになっていないかも確認します。
 
 ## 拡張の権限
 
