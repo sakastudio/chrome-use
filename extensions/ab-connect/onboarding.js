@@ -1,70 +1,8 @@
-// First-run setup from the extension alone (#781 G4). A user who added the
-// extension from the Chrome Web Store has no local CLI yet, so the panel has
-// nothing to talk to. The popup and side panel then show a guided setup:
-//
-// - macOS: one button downloads chrome-use-darwin-<arch>.dmg from the latest
-//   GitHub Release (signed, notarized, stapled). Opening ChromeUse.app in it
-//   installs the CLI for this user and registers the native host
-//   (cli/src/gui_setup.rs). No terminal, no admin password.
-// - Windows: the PowerShell line, with a copy button (no signed installer).
-// - Linux: the install.sh line, with a copy button.
-//
-// While the guide shows, the page asks the worker to retry the host every
-// few seconds (`ab-host-retry`, which skips the reconnect backoff), so the
-// panel continues by itself once the installer finishes. Chrome reads the
-// host manifest on every connect; nothing needs a reload.
-//
-// After the host answers, the panel checks the agent CLIs it can chat with
-// (`discover` + `agentInspect`, the same reads as Agents & models) and names
-// the next step for each: ready, sign in (the command), or install (a link).
-//
-// Everything here lives in extension pages and the worker. Nothing reaches a
-// web page, so stealth mode is unaffected.
-//
-// The top half is DOM-free and unit-tested (onboarding.test.js); the render
-// functions take the document and chrome objects as arguments.
-
+// Manual setup and host retry for the extension.
 import { missingHostHint } from './native-host-hint.js'
-import { INSTALL_COMMAND, WINDOWS_UPGRADE_COMMAND } from './version-notice.js'
+import { FORK_GUIDE_URL } from './fork-policy.js'
 
-export const RELEASE_DOWNLOAD = 'https://github.com/leeguooooo/chrome-use/releases/latest/download'
-export const INSTALL_DOCS = 'https://chrome-use.leeguoo.com/install.html'
-/** How often a page showing the setup guide asks the worker to retry. */
 export const HOST_POLL_MS = 2500
-
-/** 'mac' | 'windows' | 'linux' from navigator's platform string. */
-export function detectOs(platform) {
-  const p = String(platform || '')
-  if (/mac|darwin/i.test(p)) return 'mac'
-  if (/win/i.test(p)) return 'windows'
-  return 'linux'
-}
-
-export function macDownloadUrl(arch) {
-  return `${RELEASE_DOWNLOAD}/chrome-use-darwin-${arch === 'x64' ? 'x64' : 'arm64'}.dmg`
-}
-
-/**
- * What the setup guide offers on this machine. `architecture` is
- * userAgentData's high-entropy value ('arm' | 'x86'), or '' when unknown,
- * in which case both Mac downloads are offered.
- */
-export function hostSetupPlan({ platform = '', architecture = '' } = {}) {
-  const os = detectOs(platform)
-  if (os === 'mac') {
-    const arches = architecture === 'arm' ? ['arm64'] : architecture === 'x86' ? ['x64'] : ['arm64', 'x64']
-    return {
-      os,
-      downloads: arches.map(arch => ({ arch, url: macDownloadUrl(arch), labelKey: arches.length > 1 ? (arch === 'arm64' ? 'panel_onboard_download_mac_arm' : 'panel_onboard_download_mac_intel') : 'panel_onboard_download_mac' })),
-      command: INSTALL_COMMAND,
-      steps: ['panel_onboard_mac_step_download', 'panel_onboard_mac_step_open', 'panel_onboard_step_back'],
-    }
-  }
-  if (os === 'windows') {
-    return { os, downloads: [], command: WINDOWS_UPGRADE_COMMAND, steps: ['panel_onboard_win_step_open', 'panel_onboard_win_step_paste', 'panel_onboard_step_back'] }
-  }
-  return { os, downloads: [], command: INSTALL_COMMAND, steps: ['panel_onboard_linux_step_open', 'panel_onboard_linux_step_paste', 'panel_onboard_step_back'] }
-}
 
 /** Whether the status the worker reports means "no CLI on this machine". */
 export function needsHostSetup(state) {
@@ -162,80 +100,20 @@ function openUrl(chrome, url) {
   else globalThis.open?.(url, '_blank')
 }
 
-/**
- * Fill `container` with the host setup guide for `plan`. Mac downloads go
- * through chrome.downloads; a failed one (the release has no disk image yet,
- * or the network) falls back to the terminal line.
- */
-export function renderHostSetup(container, plan, { document, t, chrome }) {
+/** Link an installed extension to the local fork host. */
+export function renderHostSetup(container, { document, t, chrome }) {
   container.replaceChildren()
-  container.append(el(document, 'p', t('panel_onboard_title'), 'onboard-title'), el(document, 'p', t('panel_onboard_intro'), 'onboard-intro'))
-  const steps = el(document, 'ol', undefined, 'onboard-steps')
-  for (const key of plan.steps) steps.append(el(document, 'li', t(key)))
-  container.append(steps)
-  const status = el(document, 'p', '', 'onboard-status')
-  status.setAttribute('role', 'status')
-  const fallback = el(document, 'details', undefined, 'onboard-fallback')
-  fallback.append(el(document, 'summary', t(plan.os === 'mac' ? 'panel_onboard_terminal_instead' : 'panel_onboard_terminal_command')), commandBlock(document, t, plan.command),
-    // The CLI is there but not registered for this Chrome (one started with
-    // --user-data-dir, say): registering again is enough.
-    el(document, 'p', t('panel_onboard_already_installed'), 'onboard-intro'), commandBlock(document, t, 'chrome-use extension install'))
-  if (plan.os !== 'mac') fallback.open = true
-  if (plan.downloads.length) {
-    const actions = el(document, 'div', undefined, 'onboard-actions')
-    for (const download of plan.downloads) {
-      const button = el(document, 'button', t(download.labelKey), 'onboard-primary')
-      button.type = 'button'
-      button.addEventListener('click', () => startDownload(download.url, { chrome, t, status, fallback, button }))
-      actions.append(button)
-    }
-    container.append(actions)
-  }
-  container.append(status, fallback)
-  const waiting = el(document, 'p', t('panel_onboard_waiting'), 'onboard-waiting')
   const docs = el(document, 'a', t('panel_onboard_help'), 'onboard-link')
-  docs.href = INSTALL_DOCS
-  docs.addEventListener('click', event => { event.preventDefault(); openUrl(chrome, INSTALL_DOCS) })
-  container.append(waiting, docs)
+  docs.href = FORK_GUIDE_URL
+  docs.addEventListener('click', event => { event.preventDefault(); openUrl(chrome, FORK_GUIDE_URL) })
+  container.append(
+    docs,
+    el(document, 'p', t('panel_onboard_already_installed'), 'onboard-intro'),
+    commandBlock(document, t, 'chrome-use extension install'),
+    el(document, 'p', t('panel_onboard_waiting'), 'onboard-waiting'),
+  )
 }
 
-function startDownload(url, { chrome, t, status, fallback, button }) {
-  if (!chrome?.downloads?.download) { openUrl(chrome, url); return }
-  button.disabled = true
-  status.textContent = t('panel_onboard_downloading')
-  const failed = () => { button.disabled = false; status.textContent = t('panel_onboard_download_failed'); fallback.open = true }
-  chrome.downloads.download({ url, saveAs: false }).then(id => {
-    const listener = delta => {
-      if (delta.id !== id || !delta.state) return
-      if (delta.state.current === 'complete') {
-        chrome.downloads.onChanged.removeListener(listener)
-        button.disabled = false
-        status.textContent = t('panel_onboard_downloaded')
-        const show = el(globalThis.document, 'button', t('panel_onboard_show_download'), 'onboard-copy')
-        show.type = 'button'
-        show.addEventListener('click', () => { try { chrome.downloads.show(id) } catch {} })
-        status.append(' ', show)
-      } else if (delta.state.current === 'interrupted') {
-        chrome.downloads.onChanged.removeListener(listener)
-        failed()
-      }
-    }
-    chrome.downloads.onChanged.addListener(listener)
-  }, failed)
-}
-
-/** Read the CPU architecture for the Mac download ('' when unknown). */
-export async function readArchitecture(navigator = globalThis.navigator) {
-  try {
-    const values = await navigator?.userAgentData?.getHighEntropyValues?.(['architecture'])
-    return typeof values?.architecture === 'string' ? values.architecture : ''
-  } catch { return '' }
-}
-
-/** The platform string the pages pass around. */
-export function currentPlatform(navigator = globalThis.navigator) {
-  return navigator?.userAgentData?.platform || navigator?.platform || ''
-}
 
 const AGENT_STATE_KEYS = { ready: 'panel_onboard_agent_ready', signIn: 'panel_onboard_agent_sign_in', unverified: 'panel_onboard_agent_unverified', install: 'panel_onboard_agent_install' }
 
@@ -360,7 +238,7 @@ export function createPanelOnboarding({ document, t, chrome, storage, hostBox, a
         hostBox.hidden = !active
         if (active && !rendered) {
           rendered = true
-          void readArchitecture().then(architecture => renderHostSetup(hostBox, hostSetupPlan({ platform: currentPlatform(), architecture }), { document, t, chrome }))
+          renderHostSetup(hostBox, { document, t, chrome })
         }
       }
       if (active && !poll && chrome?.runtime?.sendMessage) retry()

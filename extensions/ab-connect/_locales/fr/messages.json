@@ -775,7 +775,7 @@
     "message": "Résultat de livraison non reconnu. Pas de ressentiment."
   },
   "inspect_delivery_upgrade_required": {
-    "message": "Ce site comporte des cibles spécifiques au chemin ou une réclamation en attente selon laquelle cette version du chrome-use ne peut pas s'appliquer. Rien n'a été envoyé. Mettez à niveau avec `chrome-use upgrade`."
+    "message": "Ce site comporte des cibles spécifiques au chemin ou une réclamation en attente selon laquelle cette version du chrome-use ne peut pas s'appliquer. Rien n'a été envoyé. Consultez le guide d’installation manuelle du fork sur https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_delivery_with_note": {
     "message": "$message$ Remarque : $warning$",
@@ -842,7 +842,7 @@
     "message": "Cette page ne peut pas être inspectée."
   },
   "inspect_error_cli_too_old": {
-    "message": "Cette chrome-use CLI est trop ancienne pour ce choix ; améliorez-le avec `chrome-use upgrade`."
+    "message": "Cette chrome-use CLI est trop ancienne pour ce choix. Consultez le guide d’installation manuelle du fork sur https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_error_enable_needs_click": {
     "message": "L'activation nécessite un clic dans le panneau."
@@ -901,12 +901,6 @@
   },
   "inspect_host_offline_copy": {
     "message": "L'hôte natif chrome-use n'est pas connecté. La copie fonctionne toujours."
-  },
-  "inspect_install_ocs_body": {
-    "message": "ocs transmet votre demande à une session Claude Code, Codex ou Pi en cours d'exécution. Exécutez-le dans un terminal, puis appuyez à nouveau sur Vérifier. Votre brouillon est conservé."
-  },
-  "inspect_install_ocs_title": {
-    "message": "Installez ocs pour livrer à votre session d'agent"
   },
   "inspect_instruction_placeholder": {
     "message": "Qu'est-ce qui devrait changer ?"
@@ -2425,9 +2419,6 @@
   },
   "panel_old_build_busy": {
     "message": "Une ancienne version de chrome-use est toujours en cours d'exécution pour ce profil, la mise à jour ne peut donc pas encore prendre le relais. Répondez ou arrêtez la conversation ci-dessous, puis renvoyez-la."
-  },
-  "panel_old_build_force_hint": {
-    "message": "Ou exécutez ceci dans un terminal pour arrêter chaque conversation sur l'ancienne version et laisser la mise à jour prendre le relais :"
   },
   "panel_old_build_open": {
     "message": "Ouvrir"
@@ -3993,25 +3984,11 @@
   "bg_site_access_message": {
     "message": "Cliquez pour autoriser chrome-use sur tous les sites, afin qu'il puisse fermer le menu lui-même la prochaine fois."
   },
-  "ext_version_cli_outdated": {
-    "message": "chrome-use CLI $LATEST$ est disponible (vous avez $CURRENT$).",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      },
-      "current": {
-        "content": "$2"
-      }
-    }
-  },
   "ext_version_cli_too_old": {
-    "message": "Votre chrome-use CLI $CURRENT$ est trop ancienne pour cette extension. Mettez-le à jour vers $LATEST$.",
+    "message": "CLI $CURRENT$. Aide à l'installation",
     "placeholders": {
       "current": {
         "content": "$1"
-      },
-      "latest": {
-        "content": "$2"
       }
     }
   },
@@ -4022,45 +3999,6 @@
         "content": "$1"
       }
     }
-  },
-  "ext_version_cli_upgrading": {
-    "message": "Mise à jour du chrome-use CLI…"
-  },
-  "ext_version_cli_failed": {
-    "message": "La mise à jour du CLI n'est pas terminée. Exécutez ceci dans un terminal :"
-  },
-  "ext_version_cli_auto_failed": {
-    "message": "chrome-use CLI $LATEST$ n’a pas pu être installé automatiquement. Exécutez ceci dans un terminal :",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_pending": {
-    "message": "L'extension $VERSION$ est téléchargée et installée une fois l'agent inactif.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_updated": {
-    "message": "Extension mise à jour vers $VERSION$.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_hold_busy": {
-    "message": "En attente : une commande est en cours d'exécution."
-  },
-  "ext_version_hold_recent": {
-    "message": "En attente : l'agent a utilisé le navigateur dans la dernière minute."
-  },
-  "ext_version_hold_applying": {
-    "message": "Installation…"
   },
   "ext_version_action_upgrade_cli": {
     "message": "Mettre à jour le CLI"
@@ -4081,7 +4019,7 @@
     "message": "Impossible de démarrer la mise à jour."
   },
   "ext_version_cli_legacy": {
-    "message": "Votre chrome-use CLI est trop ancienne pour se mettre à jour à partir d'ici. Réinstallez-le dans un terminal :"
+    "message": "Aide à l'installation"
   },
   "sidepanel_copy_elements": {
     "message": "Copier des éléments"
@@ -4143,65 +4081,11 @@
   "panel_taint_body": {
     "message": "L'agent lit ces chaînes sur une page, pas dans vos messages. Les pages peuvent planter des instructions pour les agents. Autoriser uniquement si vous vouliez que cela s'exécute ; il n'a pas été approuvé automatiquement."
   },
-  "panel_onboard_title": {
-    "message": "Configurer le chrome-use sur cet ordinateur"
-  },
-  "panel_onboard_intro": {
-    "message": "Le panneau fonctionne via un petit programme local qui exécute votre agent de codage (Codex, Claude Code, OpenCode ou Pi) sur cet ordinateur. Il n'est pas encore installé."
-  },
-  "panel_onboard_mac_step_download": {
-    "message": "Téléchargez le programme d'installation ci-dessous."
-  },
-  "panel_onboard_mac_step_open": {
-    "message": "Ouvrez-le depuis la barre de téléchargement, puis double-cliquez sur ChromeUse et choisissez Ouvrir. Pas de mot de passe, pas de terminal."
-  },
-  "panel_onboard_step_back": {
-    "message": "Revenez ici. Le panneau se connecte tout seul en quelques secondes."
-  },
-  "panel_onboard_win_step_open": {
-    "message": "Ouvrez PowerShell (menu Démarrer, tapez PowerShell)."
-  },
-  "panel_onboard_win_step_paste": {
-    "message": "Collez la commande ci-dessous et appuyez sur Enter."
-  },
-  "panel_onboard_linux_step_open": {
-    "message": "Ouvrez un terminal."
-  },
-  "panel_onboard_linux_step_paste": {
-    "message": "Collez la commande ci-dessous et appuyez sur Enter."
-  },
-  "panel_onboard_download_mac": {
-    "message": "Télécharger pour Mac"
-  },
-  "panel_onboard_download_mac_arm": {
-    "message": "Télécharger pour Mac (silicium Apple)"
-  },
-  "panel_onboard_download_mac_intel": {
-    "message": "Télécharger pour Mac (Intel)"
-  },
-  "panel_onboard_terminal_instead": {
-    "message": "Vous préférez le terminal ?"
-  },
-  "panel_onboard_terminal_command": {
-    "message": "Commande d'installation"
-  },
   "panel_onboard_waiting": {
     "message": "En attendant que chrome-use réponde…"
   },
   "panel_onboard_help": {
     "message": "Aide à l'installation"
-  },
-  "panel_onboard_downloading": {
-    "message": "Téléchargement…"
-  },
-  "panel_onboard_downloaded": {
-    "message": "Téléchargé. Ouvrez-le pour l'installer."
-  },
-  "panel_onboard_download_failed": {
-    "message": "Le téléchargement n'est pas terminé. Utilisez plutôt la commande d'installation ci-dessous."
-  },
-  "panel_onboard_show_download": {
-    "message": "Afficher dans le dossier"
   },
   "panel_onboard_connected": {
     "message": "Connecté"
@@ -4278,7 +4162,7 @@
     "message": "L'enregistrement nécessite un accès à ce site. Autorisez-le lorsque le Chrome le demande."
   },
   "panel_teach_host_failed": {
-    "message": "Le chrome-use CLI n'a pas répondu. Mettez-le à jour (mise à niveau chrome-use) et réessayez."
+    "message": "Le CLI n’a pas répondu. Consultez le guide d’installation manuelle du fork. https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "panel_teach_review_title": {
     "message": "Flux enregistré : vérifier avant de sauvegarder"

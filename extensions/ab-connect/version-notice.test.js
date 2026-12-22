@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { t } from './i18n.js'
 import {
-  MIN_CLI_VERSION, UPDATED_NOTICE_MS, WINDOWS_UPGRADE_COMMAND, INSTALL_COMMAND, installCommand, compareVersions, parseCliStatus, cliSwitchPending, versionNotices,
+  MIN_CLI_VERSION, compareVersions, parseCliStatus, cliSwitchPending, versionNotices,
 } from './version-notice.js'
+import { FORK_GUIDE_URL } from './fork-policy.js'
 import { renderVersionNotices } from './version-banner.js'
 
 const cli = (fields = {}) => parseCliStatus({ version: MIN_CLI_VERSION, latest: MIN_CLI_VERSION, onDisk: MIN_CLI_VERSION, autoUpgrade: true, selfUpgrade: 'ready', lastAutoUpgrade: null, ...fields })
@@ -32,56 +33,25 @@ test('nothing to say for a current CLI and no pending update', () => {
   assert.deepEqual(versionNotices({}), [])
 })
 
-test('an outdated CLI offers the button; one that cannot replace itself shows the command', () => {
-  const [ready] = versionNotices({ cli: cli({ latest: bump(MIN_CLI_VERSION) }) })
-  assert.equal(ready.id, 'cli-outdated')
-  assert.equal(ready.action, 'upgradeCli')
-  assert.equal(ready.level, 'info', 'auto-upgrade will handle it')
-  const [unwritable] = versionNotices({ cli: cli({ latest: bump(MIN_CLI_VERSION), selfUpgrade: 'unwritable', autoUpgrade: false }) })
-  assert.equal(unwritable.action, undefined)
-  assert.equal(unwritable.command, 'chrome-use upgrade')
-  assert.equal(unwritable.level, 'warn')
-  const [windows] = versionNotices({ cli: cli({ latest: bump(MIN_CLI_VERSION), selfUpgrade: 'windows' }) })
-  assert.equal(windows.command, WINDOWS_UPGRADE_COMMAND)
-})
+test('legacy and incompatible hosts point only to the fork guide', () => {
+  const [legacy] = versionNotices({ legacyCli: true });
+  assert.equal(legacy.command, FORK_GUIDE_URL);
+  const [old] = versionNotices({ cli: cli({ version: '1.0.0', onDisk: '1.0.0' }) });
+  assert.equal(old.command, FORK_GUIDE_URL);
+  assert.deepEqual(old.args, ['1.0.0']);
+  assert.equal(old.action, undefined);
+  assert.deepEqual(versionNotices({ legacyCli: true, cli: cli() }), []);
+});
 
-test('a CLI below the minimum says it must be updated', () => {
-  const old = '1.0.0'
-  const [notice] = versionNotices({ cli: cli({ version: old, onDisk: old, latest: null }) })
-  assert.equal(notice.id, 'cli-too-old')
-  assert.deepEqual(notice.args, [old, MIN_CLI_VERSION])
-  assert.equal(notice.level, 'warn')
-})
-
-test('a new binary on disk, a running upgrade and a failed one each win over "outdated"', () => {
-  const latest = bump(MIN_CLI_VERSION)
-  assert.deepEqual(ids(versionNotices({ cli: cli({ latest, onDisk: latest }) })), ['cli-switch'])
-  assert.deepEqual(ids(versionNotices({ cli: cli({ latest }), cliUpgrade: { state: 'running' } })), ['cli-upgrading'])
-  const [failed] = versionNotices({ cli: cli({ latest }), cliUpgrade: { state: 'failed', error: 'no network', command: 'x' } })
-  assert.equal(failed.id, 'cli-failed')
-  assert.equal(failed.command, 'x')
-  assert.equal(failed.action, 'upgradeCli')
-  const [auto] = versionNotices({ cli: cli({ latest, lastAutoUpgrade: { at: 1, ok: false, error: 'curl failed' } }) })
-  assert.equal(auto.id, 'cli-auto-failed')
-  assert.equal(auto.command, 'chrome-use upgrade')
-})
-
-test('a downloaded extension update can be applied only when the worker says so', () => {
-  const [held] = versionNotices({ update: { pending: true, version: '0.5.80', reason: 'command_in_flight', canApplyNow: false } })
-  assert.equal(held.disabled, true)
-  assert.equal(held.reasonKey, 'ext_version_hold_busy')
-  const [ready] = versionNotices({ update: { pending: true, version: '0.5.80', reason: 'idle', canApplyNow: true } })
-  assert.equal(ready.disabled, undefined)
-  assert.equal(ready.action, 'applyUpdate')
-})
-
-test('"updated to" shows for a day after an update, not after an install', () => {
-  const now = 10 * UPDATED_NOTICE_MS
-  const installed = { version: '0.5.80', reason: 'update', at: now - 1000 }
-  assert.deepEqual(ids(versionNotices({ update: { pending: false, installed }, extensionVersion: '0.5.80', now })), ['ext-updated'])
-  assert.deepEqual(versionNotices({ update: { pending: false, installed: { ...installed, at: now - UPDATED_NOTICE_MS } }, now }), [])
-  assert.deepEqual(versionNotices({ update: { pending: false, installed: { ...installed, reason: 'install' } }, now }), [])
-})
+test('only a manually replaced binary makes the current host switch notice appear', () => {
+  const latest = bump(MIN_CLI_VERSION);
+  assert.deepEqual(ids(versionNotices({ cli: cli({ onDisk: latest }) })), ['cli-switch']);
+  assert.deepEqual(versionNotices({
+    cli: cli({ latest, lastAutoUpgrade: { at: 1, ok: false, error: 'untrusted text' } }),
+    cliUpgrade: { state: 'failed', command: 'a command supplied by an old host' },
+    update: { pending: true, canApplyNow: true },
+  }), []);
+});
 
 class Node {
   constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.listeners = {}; this.textContent = ''; this.hidden = false; this.disabled = false }
@@ -91,32 +61,13 @@ class Node {
 }
 const document = { createElement: tag => new Node(tag) }
 
-test('banners render text, the hand command and a button that reports its action', async () => {
-  const container = new Node('div')
-  const actions = []
-  renderVersionNotices(container, versionNotices({ cli: cli({ latest: bump(MIN_CLI_VERSION) }) }), { document, t, onAction: a => { actions.push(a) } })
-  assert.equal(container.hidden, false)
-  const [banner] = container.children
-  assert.match(banner.children[0].textContent, new RegExp(bump(MIN_CLI_VERSION).replace(/\./g, '\\.')))
-  const button = banner.children.find(n => n.tag === 'button')
-  assert.equal(button.textContent, 'Update CLI')
-  button.listeners.click()
-  await new Promise(r => setImmediate(r))
-  assert.deepEqual(actions, ['upgradeCli'])
-  renderVersionNotices(container, [], { document, t })
-  assert.equal(container.hidden, true)
-})
-
-test('a legacy CLI gets the strong notice with the reinstall line and no button', () => {
-  const [mac] = versionNotices({ legacyCli: true, platform: 'macOS' })
-  assert.equal(mac.id, 'cli-legacy')
-  assert.equal(mac.level, 'warn')
-  assert.equal(mac.action, undefined)
-  assert.equal(mac.command, INSTALL_COMMAND)
-  assert.equal(versionNotices({ legacyCli: true, platform: 'Win32' })[0].command, WINDOWS_UPGRADE_COMMAND)
-  assert.equal(installCommand('Windows'), WINDOWS_UPGRADE_COMMAND)
-  assert.equal(installCommand('Linux x86_64'), INSTALL_COMMAND)
-  assert.equal(installCommand('MacIntel'), INSTALL_COMMAND)
-  // A cli record always wins over the legacy flag.
-  assert.deepEqual(versionNotices({ legacyCli: true, cli: cli() }), [])
-})
+test('the rendered compatibility banner offers only the fork guide', () => {
+  const container = new Node('div');
+  renderVersionNotices(container, versionNotices({ legacyCli: true }), { document, t });
+  assert.equal(container.hidden, false);
+  const [banner] = container.children;
+  assert.equal(banner.children.find(node => node.tag === 'code').textContent, FORK_GUIDE_URL);
+  assert.equal(banner.children.some(node => node.tag === 'button'), false);
+  renderVersionNotices(container, [], { document, t });
+  assert.equal(container.hidden, true);
+});

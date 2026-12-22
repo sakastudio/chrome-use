@@ -775,7 +775,7 @@
     "message": "Нераспознанный результат доставки. Не возмущаться."
   },
   "inspect_delivery_upgrade_required": {
-    "message": "На этом сайте есть цели, специфичные для пути, или ожидающая рассмотрения претензия, которую данная версия chrome-use не может применить. Ничего не было отправлено. Обновите `chrome-use upgrade`."
+    "message": "На этом сайте есть цели, специфичные для пути, или ожидающая рассмотрения претензия, которую данная версия chrome-use не может применить. Ничего не было отправлено. Следуйте инструкции по ручной установке форка: https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_delivery_with_note": {
     "message": "$message$ Примечание: $warning$",
@@ -842,7 +842,7 @@
     "message": "Эту страницу невозможно проверить."
   },
   "inspect_error_cli_too_old": {
-    "message": "Этот chrome-use CLI слишком стар для такого выбора; обновите его с помощью `chrome-use upgrade`."
+    "message": "Этот chrome-use CLI слишком стар для такого выбора. Следуйте инструкции по ручной установке форка: https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_error_enable_needs_click": {
     "message": "Для включения требуется щелчок на панели."
@@ -901,12 +901,6 @@
   },
   "inspect_host_offline_copy": {
     "message": "Собственный хост chrome-use не подключен. Копирование все еще работает."
-  },
-  "inspect_install_ocs_body": {
-    "message": "ocs переносит ваш запрос в работающий сеанс Claude Code, Codex или Pi. Запустите это в терминале, затем снова нажмите «Проверить». Ваш черновик сохранен."
-  },
-  "inspect_install_ocs_title": {
-    "message": "Установите ocs для доставки на сеанс вашего агента."
   },
   "inspect_instruction_placeholder": {
     "message": "Что должно измениться?"
@@ -2425,9 +2419,6 @@
   },
   "panel_old_build_busy": {
     "message": "Для этого профиля все еще работает более старая сборка chrome-use, поэтому обновление пока не может вступить в силу. Ответьте или завершите разговор ниже, а затем отправьте его еще раз."
-  },
-  "panel_old_build_force_hint": {
-    "message": "Или запустите это в терминале, чтобы остановить все разговоры в старой сборке и позволить обновлению взять верх:"
   },
   "panel_old_build_open": {
     "message": "Открыть"
@@ -3993,25 +3984,11 @@
   "bg_site_access_message": {
     "message": "Нажмите, чтобы разрешить chrome-use на всех сайтах, чтобы он мог закрыть меню в следующий раз."
   },
-  "ext_version_cli_outdated": {
-    "message": "chrome-use CLI $LATEST$ доступен (у вас $CURRENT$).",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      },
-      "current": {
-        "content": "$2"
-      }
-    }
-  },
   "ext_version_cli_too_old": {
-    "message": "Ваш chrome-use CLI $CURRENT$ слишком стар для этого расширения. Обновите его до $LATEST$.",
+    "message": "CLI $CURRENT$. Установить помощь",
     "placeholders": {
       "current": {
         "content": "$1"
-      },
-      "latest": {
-        "content": "$2"
       }
     }
   },
@@ -4022,45 +3999,6 @@
         "content": "$1"
       }
     }
-  },
-  "ext_version_cli_upgrading": {
-    "message": "Обновление chrome-use CLI…"
-  },
-  "ext_version_cli_failed": {
-    "message": "Обновление CLI не завершилось. Запустите это в терминале:"
-  },
-  "ext_version_cli_auto_failed": {
-    "message": "chrome-use CLI $LATEST$ не удалось установить автоматически. Запустите это в терминале:",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_pending": {
-    "message": "Расширение $VERSION$ загружается и устанавливается, когда агент простаивает.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_updated": {
-    "message": "Расширение обновлено до $VERSION$.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_hold_busy": {
-    "message": "Ожидание: выполняется команда."
-  },
-  "ext_version_hold_recent": {
-    "message": "Ожидание: агент использовал браузер в последнюю минуту."
-  },
-  "ext_version_hold_applying": {
-    "message": "Установка…"
   },
   "ext_version_action_upgrade_cli": {
     "message": "Обновление CLI"
@@ -4081,7 +4019,7 @@
     "message": "Не удалось запустить обновление."
   },
   "ext_version_cli_legacy": {
-    "message": "Ваш chrome-use CLI слишком стар, чтобы обновляться отсюда. Переустановите его в терминале:"
+    "message": "Установить помощь"
   },
   "sidepanel_copy_elements": {
     "message": "Копировать элементы"
@@ -4143,65 +4081,11 @@
   "panel_taint_body": {
     "message": "Агент прочитал эти строки на странице, а не в ваших сообщениях. Страницы могут размещать инструкции для агентов. Разрешить, только если вы хотели, чтобы это работало; оно не было одобрено автоматически."
   },
-  "panel_onboard_title": {
-    "message": "Настройте chrome-use на этом компьютере"
-  },
-  "panel_onboard_intro": {
-    "message": "Панель работает через небольшую локальную программу, которая запускает на этом компьютере ваш агент кодирования (Codex, Claude Code, OpenCode или Pi). Он еще не установлен."
-  },
-  "panel_onboard_mac_step_download": {
-    "message": "Загрузите установщик ниже."
-  },
-  "panel_onboard_mac_step_open": {
-    "message": "Откройте его на панели загрузки, затем дважды щелкните ChromeUse и выберите «Открыть». Ни пароля, ни терминала."
-  },
-  "panel_onboard_step_back": {
-    "message": "Вернись сюда. Панель подключается сама за несколько секунд."
-  },
-  "panel_onboard_win_step_open": {
-    "message": "Откройте PowerShell (меню «Пуск», введите PowerShell)."
-  },
-  "panel_onboard_win_step_paste": {
-    "message": "Вставьте команду ниже и нажмите Enter."
-  },
-  "panel_onboard_linux_step_open": {
-    "message": "Откройте терминал."
-  },
-  "panel_onboard_linux_step_paste": {
-    "message": "Вставьте команду ниже и нажмите Enter."
-  },
-  "panel_onboard_download_mac": {
-    "message": "Скачать для Mac"
-  },
-  "panel_onboard_download_mac_arm": {
-    "message": "Скачать для Mac (Apple Silicon)"
-  },
-  "panel_onboard_download_mac_intel": {
-    "message": "Скачать для Mac (Intel)"
-  },
-  "panel_onboard_terminal_instead": {
-    "message": "Предпочитаете терминал?"
-  },
-  "panel_onboard_terminal_command": {
-    "message": "Команда установки"
-  },
   "panel_onboard_waiting": {
     "message": "Жду ответа chrome-use…"
   },
   "panel_onboard_help": {
     "message": "Установить помощь"
-  },
-  "panel_onboard_downloading": {
-    "message": "Загрузка…"
-  },
-  "panel_onboard_downloaded": {
-    "message": "Скачано. Откройте его для установки."
-  },
-  "panel_onboard_download_failed": {
-    "message": "Загрузка не завершилась. Вместо этого используйте команду установки ниже."
-  },
-  "panel_onboard_show_download": {
-    "message": "Показать в папке"
   },
   "panel_onboard_connected": {
     "message": "Подключено"
@@ -4278,7 +4162,7 @@
     "message": "Для записи необходим доступ к этому сайту. Разрешите это, когда Chrome спросит."
   },
   "panel_teach_host_failed": {
-    "message": "chrome-use CLI не ответил. Обновите его (обновление chrome-use) и повторите попытку."
+    "message": "CLI не ответил. Следуйте инструкции по ручной установке форка. https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "panel_teach_review_title": {
     "message": "Записанный поток: просмотрите перед сохранением"

@@ -379,14 +379,10 @@ function setupView() {
   if (!status) return h('div', { class: 'muted small', text: t('inspect_checking_binding') });
   const box = h('div', { class: 'stack' });
   if (!status.ocs?.installed) {
-    const mac = 'curl -fsSL https://raw.githubusercontent.com/leeguooooo/open-cross-session/main/install.sh | sh';
-    const win = 'irm https://raw.githubusercontent.com/leeguooooo/open-cross-session/main/install.ps1 | iex';
-    const command = status.platform === 'windows' ? win : mac;
-    box.append(h('div', { class: 'notice warn small stack' },
-      h('strong', { text: t('inspect_install_ocs_title') }),
-      h('div', { text: t('inspect_install_ocs_body') }),
-      h('pre', { class: 'cmd', text: command }),
-      h('div', { class: 'actions' }, h('button', { onclick: () => copy(command) }, t('inspect_copy_command')), h('button', { onclick: refreshStatus }, t('inspect_check_again')))));
+    box.append(h('a', {
+      href: 'https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md',
+      target: '_blank', rel: 'noopener', text: t('panel_onboard_help'),
+    }));
     return box;
   }
   if (!state.legacy) return matchingView(status, box);
@@ -589,7 +585,7 @@ function consentCard(kind) {
           await refreshStatus();
         });
       } }, t('inspect_agree_setup')),
-      h('a', { href: 'https://chrome-use.leeguoo.com/en/inspect.html#setup', target: '_blank', rel: 'noopener' }, t('inspect_setup_myself'))));
+      h('a', { href: 'https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md', target: '_blank', rel: 'noopener' }, t('inspect_setup_myself'))));
 }
 
 function cardsView() {

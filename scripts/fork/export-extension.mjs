@@ -10,6 +10,8 @@ const destination = resolve(home, 'Applications/chrome-use-extension');
 const parent = dirname(destination);
 mkdirSync(parent, { recursive: true });
 
+// These privileged pages have no entry point in the fork.
+const disabledPages = new Set(['sidepanel.html', 'inspect-frame.html']);
 const staging = mkdtempSync(join(parent, '.chrome-use-extension-'));
 const next = join(staging, 'next');
 const previous = join(staging, 'previous');
@@ -20,7 +22,7 @@ try {
     filter(path) {
       if (lstatSync(path).isSymbolicLink()) throw new Error(`Unexpected symlink: ${path}`);
       const name = basename(path);
-      return !name.endsWith('.test.js') && name !== 'test-i18n.js' && !name.startsWith('.');
+      return !name.endsWith('.test.js') && name !== 'test-i18n.js' && !name.startsWith('.') && !disabledPages.has(name);
     },
   });
   if (existsSync(destination)) renameSync(destination, previous);

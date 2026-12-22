@@ -628,7 +628,7 @@
     "message": "无法识别的投递结果。没有重发。"
   },
   "inspect_delivery_upgrade_required": {
-    "message": "这个站点有按路径设置的目标或待确认的认领，当前 chrome-use 版本无法处理。没有发送。请运行 `chrome-use upgrade` 升级。"
+    "message": "这个站点有按路径设置的目标或待确认的认领，当前 chrome-use 版本无法处理。没有发送。 请参阅此版本的手动安装说明。 https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_delivery_with_note": {
     "message": "$message$注意：$warning$",
@@ -695,7 +695,7 @@
     "message": "这个页面不能点选。"
   },
   "inspect_error_cli_too_old": {
-    "message": "当前 chrome-use CLI 版本太旧，不支持这个选择；请运行 `chrome-use upgrade` 升级。"
+    "message": "当前 chrome-use CLI 版本太旧，不支持这个选择。 请参阅此版本的手动安装说明。 https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_error_enable_needs_click": {
     "message": "需要在面板里点击才能启用。"
@@ -754,12 +754,6 @@
   },
   "inspect_host_offline_copy": {
     "message": "chrome-use 本地宿主未连接。复制仍然可用。"
-  },
-  "inspect_install_ocs_body": {
-    "message": "ocs 负责把请求送到运行中的 Claude Code、Codex 或 Pi 会话。在终端里运行下面的命令，然后点「重新检查」。草稿会保留。"
-  },
-  "inspect_install_ocs_title": {
-    "message": "安装 ocs 才能投递到你的 agent 会话"
   },
   "inspect_instruction_placeholder": {
     "message": "要改什么？"
@@ -2278,9 +2272,6 @@
   },
   "panel_old_build_busy": {
     "message": "这个 profile 上还有旧版 chrome-use 在运行，新版暂时接管不了。请先回应或停止下面的对话，然后重新发送。"
-  },
-  "panel_old_build_force_hint": {
-    "message": "也可以在终端运行下面的命令，停止旧版的所有对话，让新版直接接管："
   },
   "panel_old_build_open": {
     "message": "打开"
@@ -3846,25 +3837,11 @@
   "bg_site_access_message": {
     "message": "点这里允许 chrome-use 访问所有网站，下次它就能自己关掉菜单。"
   },
-  "ext_version_cli_outdated": {
-    "message": "chrome-use CLI 有新版本 $LATEST$（当前 $CURRENT$）。",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      },
-      "current": {
-        "content": "$2"
-      }
-    }
-  },
   "ext_version_cli_too_old": {
-    "message": "chrome-use CLI $CURRENT$ 太旧，这个扩展用不了。请更新到 $LATEST$。",
+    "message": "CLI $CURRENT$. 安装帮助",
     "placeholders": {
       "current": {
         "content": "$1"
-      },
-      "latest": {
-        "content": "$2"
       }
     }
   },
@@ -3875,45 +3852,6 @@
         "content": "$1"
       }
     }
-  },
-  "ext_version_cli_upgrading": {
-    "message": "正在更新 chrome-use CLI…"
-  },
-  "ext_version_cli_failed": {
-    "message": "CLI 没更新成功。请在终端运行："
-  },
-  "ext_version_cli_auto_failed": {
-    "message": "chrome-use CLI $LATEST$ 自动安装失败。请在终端运行：",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_pending": {
-    "message": "扩展新版本 $VERSION$ 已下载，agent 空闲后自动更新。",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_updated": {
-    "message": "扩展已更新到 $VERSION$。",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_hold_busy": {
-    "message": "等待中：有命令正在执行。"
-  },
-  "ext_version_hold_recent": {
-    "message": "等待中：agent 一分钟内用过浏览器。"
-  },
-  "ext_version_hold_applying": {
-    "message": "正在安装…"
   },
   "ext_version_action_upgrade_cli": {
     "message": "更新 CLI"
@@ -3934,7 +3872,7 @@
     "message": "没能开始更新。"
   },
   "ext_version_cli_legacy": {
-    "message": "chrome-use CLI 太旧，没法在这里自动更新。请在终端重新安装："
+    "message": "安装帮助"
   },
   "sidepanel_copy_elements": {
     "message": "复制元素"
@@ -3984,26 +3922,8 @@
   "panel_taint_title": { "message": "这条命令里有来自网页的内容" },
   "panel_taint_remote_exec": { "message": "这条命令会下载并运行网页指向的代码" },
   "panel_taint_body": { "message": "下面这些字符串是智能体在网页上读到的，不是你发的消息里的。网页可能埋了给智能体的指令。确认是你要运行的再允许；它没有被自动批准。" },
-  "panel_onboard_title": {"message": "在这台电脑上装好 chrome-use"},
-  "panel_onboard_intro": {"message": "侧栏要靠本机一个小程序来运行你的编程 agent（Codex、Claude Code、OpenCode 或 Pi）。它还没装。"},
-  "panel_onboard_mac_step_download": {"message": "点下面的按钮下载安装包。"},
-  "panel_onboard_mac_step_open": {"message": "在下载栏里打开它，双击 ChromeUse，再点「打开」。不用密码，不用终端。"},
-  "panel_onboard_step_back": {"message": "回到这里，几秒内侧栏会自己连上。"},
-  "panel_onboard_win_step_open": {"message": "打开 PowerShell（开始菜单里搜 PowerShell）。"},
-  "panel_onboard_win_step_paste": {"message": "粘贴下面的命令，按回车。"},
-  "panel_onboard_linux_step_open": {"message": "打开终端。"},
-  "panel_onboard_linux_step_paste": {"message": "粘贴下面的命令，按回车。"},
-  "panel_onboard_download_mac": {"message": "下载 Mac 版"},
-  "panel_onboard_download_mac_arm": {"message": "下载 Mac 版（Apple 芯片）"},
-  "panel_onboard_download_mac_intel": {"message": "下载 Mac 版（Intel）"},
-  "panel_onboard_terminal_instead": {"message": "想用终端装？"},
-  "panel_onboard_terminal_command": {"message": "安装命令"},
   "panel_onboard_waiting": {"message": "正在等 chrome-use 响应…"},
   "panel_onboard_help": {"message": "安装帮助"},
-  "panel_onboard_downloading": {"message": "正在下载…"},
-  "panel_onboard_downloaded": {"message": "下载好了，打开它安装。"},
-  "panel_onboard_download_failed": {"message": "下载没完成。请改用下面的安装命令。"},
-  "panel_onboard_show_download": {"message": "在文件夹中显示"},
   "panel_onboard_connected": {"message": "已连接"},
   "panel_onboard_popup_next": {"message": "打开 chrome-use 侧栏，选一个 agent，问第一个问题。"},
   "panel_onboard_agents_title": {"message": "你的编程 agent"},
@@ -4027,7 +3947,7 @@
   "panel_teach_stop": {"message": "停止录制并检查步骤"},
   "panel_teach_failed": {"message": "无法在这个页面开始录制。"},
   "panel_teach_permission_denied": {"message": "录制需要访问这个网站的权限。Chrome 询问时请允许。"},
-  "panel_teach_host_failed": {"message": "chrome-use 命令行没有响应。请先更新（chrome-use upgrade）再试。"},
+  "panel_teach_host_failed": {"message": "命令行没有响应。请参阅此版本的手动安装说明。 https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"},
   "panel_teach_review_title": {"message": "录制的流程：保存前请检查"},
   "panel_teach_name": {"message": "流程名称"},
   "panel_teach_param_secret": {"message": "`$NAME$` 是你输入的密码类内容（不会保存）。运行脚本时传入：--arg-env $NAME$=你的环境变量", "placeholders": {"name": {"content": "$1"}}},

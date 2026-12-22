@@ -775,7 +775,7 @@
     "message": "認識されない配信結果。再送信されません。"
   },
   "inspect_delivery_upgrade_required": {
-    "message": "このサイトには、パス固有のターゲット、またはこの chrome-use バージョンが適用できない保留中の要求があります。何も送信されませんでした。 `chrome-use upgrade`にアップグレード。"
+    "message": "このサイトには、パス固有のターゲット、またはこの chrome-use バージョンが適用できない保留中の要求があります。何も送信されませんでした。 fork の手動導入手順を参照してください。 https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_delivery_with_note": {
     "message": "$message$ 注：$warning$",
@@ -842,7 +842,7 @@
     "message": "このページは閲覧できません。"
   },
   "inspect_error_cli_too_old": {
-    "message": "この chrome-use CLI はこの選択には古すぎます。 `chrome-use upgrade`にアップグレードしてください。"
+    "message": "この chrome-use CLI はこの選択には古すぎます。 fork の手動導入手順を参照してください。 https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_error_enable_needs_click": {
     "message": "有効にするには、パネルをクリックする必要があります。"
@@ -901,12 +901,6 @@
   },
   "inspect_host_offline_copy": {
     "message": "chrome-use ネイティブ ホストが接続されていません。コピーはまだ機能します。"
-  },
-  "inspect_install_ocs_body": {
-    "message": "ocs はリクエストを実行中の Claude Code、Codex、または Pi セッションに伝送します。これをターミナルで実行し、もう一度「Check」を押します。下書きは保存されます。"
-  },
-  "inspect_install_ocs_title": {
-    "message": "ocs をインストールしてエージェント セッションに配信します"
   },
   "inspect_instruction_placeholder": {
     "message": "何を変えるべきでしょうか？"
@@ -2425,9 +2419,6 @@
   },
   "panel_old_build_busy": {
     "message": "このプロファイルでは古い chrome-use ビルドがまだ実行されているため、アップデートはまだ引き継ぐことができません。以下の会話に応答するか停止してから、もう一度送信してください。"
-  },
-  "panel_old_build_force_hint": {
-    "message": "または、ターミナルでこれを実行して、古いビルドでのすべての会話を停止し、更新を引き継ぎます。"
   },
   "panel_old_build_open": {
     "message": "開く"
@@ -3993,25 +3984,11 @@
   "bg_site_access_message": {
     "message": "クリックすると、すべてのサイトで chrome-use が許可され、次回メニュー自体を閉じることができるようになります。"
   },
-  "ext_version_cli_outdated": {
-    "message": "chrome-use CLI $LATEST$ が利用可能です ($CURRENT$ をお持ちです)。",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      },
-      "current": {
-        "content": "$2"
-      }
-    }
-  },
   "ext_version_cli_too_old": {
-    "message": "お使いの chrome-use CLI $CURRENT$ はこの拡張機能を使用するには古すぎます。 $LATEST$にアップデートしてください。",
+    "message": "CLI $CURRENT$. インストールヘルプ",
     "placeholders": {
       "current": {
         "content": "$1"
-      },
-      "latest": {
-        "content": "$2"
       }
     }
   },
@@ -4022,45 +3999,6 @@
         "content": "$1"
       }
     }
-  },
-  "ext_version_cli_upgrading": {
-    "message": "chrome-use CLI をアップデート中…"
-  },
-  "ext_version_cli_failed": {
-    "message": "CLIのアップデートが終わらない。ターミナルでこれを実行します。"
-  },
-  "ext_version_cli_auto_failed": {
-    "message": "chrome-use CLI $LATEST$ は自動インストールできませんでした。ターミナルでこれを実行します。",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_pending": {
-    "message": "拡張機能 $VERSION$ は、エージェントがアイドル状態になるとダウンロードされ、インストールされます。",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_updated": {
-    "message": "エクステンションが$VERSION$にアップデートされました。",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_hold_busy": {
-    "message": "待機中: コマンドが実行中です。"
-  },
-  "ext_version_hold_recent": {
-    "message": "待機中: エージェントは直前にブラウザを使用しました。"
-  },
-  "ext_version_hold_applying": {
-    "message": "インストール中…"
   },
   "ext_version_action_upgrade_cli": {
     "message": "CLIをアップデート"
@@ -4081,7 +4019,7 @@
     "message": "アップデートを開始できませんでした。"
   },
   "ext_version_cli_legacy": {
-    "message": "あなたの chrome-use CLI は古すぎるため、ここからアップデートすることはできません。ターミナルに再インストールします。"
+    "message": "インストールヘルプ"
   },
   "sidepanel_copy_elements": {
     "message": "要素をコピーする"
@@ -4143,65 +4081,11 @@
   "panel_taint_body": {
     "message": "エージェントは、メッセージではなくページ上のこれらの文字列を読み取ります。ページにはエージェントへの指示を植え付けることができます。これを実行するつもりだった場合にのみ許可してください。自動的には承認されませんでした。"
   },
-  "panel_onboard_title": {
-    "message": "このコンピュータに chrome-use をセットアップする"
-  },
-  "panel_onboard_intro": {
-    "message": "このパネルは、このコンピューター上でコーディング エージェント (Codex、Claude Code、OpenCode、または Pi) を実行する小さなローカル プログラムを通じて機能します。まだインストールされていません。"
-  },
-  "panel_onboard_mac_step_download": {
-    "message": "以下のインストーラーをダウンロードしてください。"
-  },
-  "panel_onboard_mac_step_open": {
-    "message": "ダウンロード バーから開き、[ChromeUse] をダブルクリックして、[開く] を選択します。パスワードも端末もありません。"
-  },
-  "panel_onboard_step_back": {
-    "message": "ここに戻ってきてください。パネルは数秒以内に自動的に接続されます。"
-  },
-  "panel_onboard_win_step_open": {
-    "message": "PowerShell を開きます ([スタート] メニューで「PowerShell」と入力します)。"
-  },
-  "panel_onboard_win_step_paste": {
-    "message": "以下のコマンドを貼り付けてEnterを押します。"
-  },
-  "panel_onboard_linux_step_open": {
-    "message": "ターミナルを開きます。"
-  },
-  "panel_onboard_linux_step_paste": {
-    "message": "以下のコマンドを貼り付けてEnterを押します。"
-  },
-  "panel_onboard_download_mac": {
-    "message": "Mac 用ダウンロード"
-  },
-  "panel_onboard_download_mac_arm": {
-    "message": "Mac 用ダウンロード (Apple シリコン)"
-  },
-  "panel_onboard_download_mac_intel": {
-    "message": "Mac 用ダウンロード (インテル)"
-  },
-  "panel_onboard_terminal_instead": {
-    "message": "ターミナルの方がいいですか？"
-  },
-  "panel_onboard_terminal_command": {
-    "message": "インストールコマンド"
-  },
   "panel_onboard_waiting": {
     "message": "chrome-use の応答を待っています…"
   },
   "panel_onboard_help": {
     "message": "インストールヘルプ"
-  },
-  "panel_onboard_downloading": {
-    "message": "ダウンロード中…"
-  },
-  "panel_onboard_downloaded": {
-    "message": "ダウンロードされました。それを開いてインストールします。"
-  },
-  "panel_onboard_download_failed": {
-    "message": "ダウンロードが完了しませんでした。代わりに、以下のインストール コマンドを使用してください。"
-  },
-  "panel_onboard_show_download": {
-    "message": "フォルダ内に表示"
   },
   "panel_onboard_connected": {
     "message": "接続済み"
@@ -4278,7 +4162,7 @@
     "message": "録画するにはこのサイトへのアクセスが必要です。 Chrome が要求した場合は許可します。"
   },
   "panel_teach_host_failed": {
-    "message": "chrome-use CLIは応答しませんでした。更新して（chrome-useアップグレード）、再試行してください。"
+    "message": "CLI が応答しませんでした。fork の手動導入手順を参照してください。 https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "panel_teach_review_title": {
     "message": "記録されたフロー: 保存する前に確認する"

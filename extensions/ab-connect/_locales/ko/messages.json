@@ -775,7 +775,7 @@
     "message": "인식할 수 없는 배송 결과입니다. 분개하지 마십시오."
   },
   "inspect_delivery_upgrade_required": {
-    "message": "이 사이트에는 경로별 대상이 있거나 이 chrome-use 버전을 적용할 수 없는 보류 중인 청구가 있습니다. 아무것도 전송되지 않았습니다. `chrome-use upgrade`로 업그레이드하세요."
+    "message": "이 사이트에는 경로별 대상이 있거나 이 chrome-use 버전을 적용할 수 없는 보류 중인 청구가 있습니다. 아무것도 전송되지 않았습니다. 포크의 수동 설치 안내를 참고하세요. https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_delivery_with_note": {
     "message": "$message$ 참고: $warning$",
@@ -842,7 +842,7 @@
     "message": "이 페이지를 검사할 수 없습니다."
   },
   "inspect_error_cli_too_old": {
-    "message": "이 chrome-use CLI는 이 선택을 하기에는 너무 오래되었습니다. `chrome-use upgrade`로 업그레이드하세요."
+    "message": "이 chrome-use CLI는 이 선택을 하기에는 너무 오래되었습니다. 포크의 수동 설치 안내를 참고하세요. https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_error_enable_needs_click": {
     "message": "활성화하려면 패널에서 클릭이 필요합니다."
@@ -901,12 +901,6 @@
   },
   "inspect_host_offline_copy": {
     "message": "chrome-use 기본 호스트가 연결되어 있지 않습니다. 복사는 여전히 작동합니다."
-  },
-  "inspect_install_ocs_body": {
-    "message": "ocs는 실행 중인 Claude Code, Codex 또는 Pi 세션에 요청을 전달합니다. 터미널에서 이것을 실행한 다음 다시 확인을 누르십시오. 초안이 보관됩니다."
-  },
-  "inspect_install_ocs_title": {
-    "message": "에이전트 세션에 전달하려면 ocs를 설치하세요."
   },
   "inspect_instruction_placeholder": {
     "message": "무엇이 바뀌어야 할까요?"
@@ -2425,9 +2419,6 @@
   },
   "panel_old_build_busy": {
     "message": "이 프로필에 대해 이전 chrome-use 빌드가 아직 실행 중이므로 업데이트가 아직 인계될 수 없습니다. 아래 대화에 응답하거나 중단한 후 다시 보내세요."
-  },
-  "panel_old_build_force_hint": {
-    "message": "또는 터미널에서 이를 실행하여 이전 빌드의 모든 대화를 중지하고 업데이트가 이어받도록 하세요."
   },
   "panel_old_build_open": {
     "message": "열기"
@@ -3993,25 +3984,11 @@
   "bg_site_access_message": {
     "message": "모든 사이트에서 chrome-use를 허용하려면 클릭하세요. 그러면 다음에 메뉴 자체를 닫을 수 있습니다."
   },
-  "ext_version_cli_outdated": {
-    "message": "chrome-use CLI $LATEST$를 사용할 수 있습니다($CURRENT$가 있습니다).",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      },
-      "current": {
-        "content": "$2"
-      }
-    }
-  },
   "ext_version_cli_too_old": {
-    "message": "귀하의 chrome-use CLI $CURRENT$는 이 확장 프로그램을 사용하기에는 너무 오래되었습니다. $LATEST$로 업데이트하세요.",
+    "message": "CLI $CURRENT$. 도움말 설치",
     "placeholders": {
       "current": {
         "content": "$1"
-      },
-      "latest": {
-        "content": "$2"
       }
     }
   },
@@ -4022,45 +3999,6 @@
         "content": "$1"
       }
     }
-  },
-  "ext_version_cli_upgrading": {
-    "message": "chrome-use CLI 업데이트 중…"
-  },
-  "ext_version_cli_failed": {
-    "message": "CLI 업데이트가 완료되지 않았습니다. 터미널에서 이것을 실행하세요:"
-  },
-  "ext_version_cli_auto_failed": {
-    "message": "chrome-use CLI $LATEST$를 자동으로 설치할 수 없습니다. 터미널에서 이것을 실행하세요:",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_pending": {
-    "message": "에이전트가 유휴 상태가 되면 확장 $VERSION$가 다운로드되어 설치됩니다.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_updated": {
-    "message": "확장 기능이 $VERSION$로 업데이트되었습니다.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_hold_busy": {
-    "message": "대기 중: 명령이 실행 중입니다."
-  },
-  "ext_version_hold_recent": {
-    "message": "대기 중: 상담원이 마지막 순간에 브라우저를 사용했습니다."
-  },
-  "ext_version_hold_applying": {
-    "message": "설치 중…"
   },
   "ext_version_action_upgrade_cli": {
     "message": "CLI 업데이트"
@@ -4081,7 +4019,7 @@
     "message": "업데이트를 시작할 수 없습니다."
   },
   "ext_version_cli_legacy": {
-    "message": "귀하의 chrome-use CLI는 너무 오래되어 여기서 업데이트할 수 없습니다. 터미널에 다시 설치하세요."
+    "message": "도움말 설치"
   },
   "sidepanel_copy_elements": {
     "message": "요소 복사"
@@ -4143,65 +4081,11 @@
   "panel_taint_body": {
     "message": "상담원은 메시지가 아닌 페이지에서 이러한 문자열을 읽습니다. 페이지에서는 상담원을 위한 지침을 심을 수 있습니다. 실행하려는 경우에만 허용하십시오. 자동으로 승인되지 않았습니다."
   },
-  "panel_onboard_title": {
-    "message": "이 컴퓨터에 chrome-use 설정"
-  },
-  "panel_onboard_intro": {
-    "message": "패널은 이 컴퓨터에서 코딩 에이전트(Codex, Claude Code, OpenCode 또는 Pi)를 실행하는 작은 로컬 프로그램을 통해 작동합니다. 아직 설치되지 않았습니다."
-  },
-  "panel_onboard_mac_step_download": {
-    "message": "아래에서 설치 프로그램을 다운로드하세요."
-  },
-  "panel_onboard_mac_step_open": {
-    "message": "다운로드 표시줄에서 연 다음 Chrome 사용을 두 번 클릭하고 열기를 선택합니다. 비밀번호도 없고 터미널도 없습니다."
-  },
-  "panel_onboard_step_back": {
-    "message": "여기로 돌아오세요. 패널은 몇 초 내에 자체적으로 연결됩니다."
-  },
-  "panel_onboard_win_step_open": {
-    "message": "PowerShell을 엽니다(시작 메뉴, PowerShell 입력)."
-  },
-  "panel_onboard_win_step_paste": {
-    "message": "아래 명령을 붙여넣고 Enter를 누르세요."
-  },
-  "panel_onboard_linux_step_open": {
-    "message": "터미널을 엽니다."
-  },
-  "panel_onboard_linux_step_paste": {
-    "message": "아래 명령을 붙여넣고 Enter를 누르세요."
-  },
-  "panel_onboard_download_mac": {
-    "message": "Mac용 다운로드"
-  },
-  "panel_onboard_download_mac_arm": {
-    "message": "Mac용 다운로드(Apple Silicon)"
-  },
-  "panel_onboard_download_mac_intel": {
-    "message": "Mac(인텔)용 다운로드"
-  },
-  "panel_onboard_terminal_instead": {
-    "message": "터미널을 선호하시나요?"
-  },
-  "panel_onboard_terminal_command": {
-    "message": "설치 명령"
-  },
   "panel_onboard_waiting": {
     "message": "chrome-use의 답변을 기다리는 중…"
   },
   "panel_onboard_help": {
     "message": "도움말 설치"
-  },
-  "panel_onboard_downloading": {
-    "message": "다운로드 중…"
-  },
-  "panel_onboard_downloaded": {
-    "message": "다운로드되었습니다. 열어서 설치하세요."
-  },
-  "panel_onboard_download_failed": {
-    "message": "다운로드가 완료되지 않았습니다. 대신 아래 설치 명령을 사용하세요."
-  },
-  "panel_onboard_show_download": {
-    "message": "폴더에 표시"
   },
   "panel_onboard_connected": {
     "message": "연결됨"
@@ -4278,7 +4162,7 @@
     "message": "녹음하려면 이 사이트에 액세스해야 합니다. Chrome가 요청하면 허용합니다."
   },
   "panel_teach_host_failed": {
-    "message": "chrome-use CLI가 응답하지 않았습니다. 업데이트(chrome-use 업그레이드)하고 다시 시도하세요."
+    "message": "CLI가 응답하지 않았습니다. 포크의 수동 설치 안내를 참고하세요. https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "panel_teach_review_title": {
     "message": "기록된 흐름: 저장 전 검토"

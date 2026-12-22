@@ -628,7 +628,7 @@
     "message": "Unrecognized delivery result. Not resent."
   },
   "inspect_delivery_upgrade_required": {
-    "message": "This site has path-specific targets or a pending claim that this chrome-use version cannot apply. Nothing was sent. Upgrade with `chrome-use upgrade`."
+    "message": "This site has path-specific targets or a pending claim that this chrome-use version cannot apply. Nothing was sent. See the fork’s manual setup guide at https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_delivery_with_note": {
     "message": "$message$ Note: $warning$",
@@ -695,7 +695,7 @@
     "message": "This page cannot be inspected."
   },
   "inspect_error_cli_too_old": {
-    "message": "This chrome-use CLI is too old for this choice; upgrade it with `chrome-use upgrade`."
+    "message": "This chrome-use CLI is too old for this choice. See the fork’s manual setup guide at https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_error_enable_needs_click": {
     "message": "Enabling needs a click in the panel."
@@ -754,12 +754,6 @@
   },
   "inspect_host_offline_copy": {
     "message": "The chrome-use native host is not connected. Copy still works."
-  },
-  "inspect_install_ocs_body": {
-    "message": "ocs carries your request to a running Claude Code, Codex or Pi session. Run this in a terminal, then press Check again. Your draft is kept."
-  },
-  "inspect_install_ocs_title": {
-    "message": "Install ocs to deliver to your agent session"
   },
   "inspect_instruction_placeholder": {
     "message": "What should change?"
@@ -2278,9 +2272,6 @@
   },
   "panel_old_build_busy": {
     "message": "An older chrome-use build is still running for this profile, so the update cannot take over yet. Answer or stop the conversation below, then send again."
-  },
-  "panel_old_build_force_hint": {
-    "message": "Or run this in a terminal to stop every conversation on the older build and let the update take over:"
   },
   "panel_old_build_open": {
     "message": "Open"
@@ -3846,25 +3837,11 @@
   "bg_site_access_message": {
     "message": "Click to allow chrome-use on all sites, so it can close the menu itself next time."
   },
-  "ext_version_cli_outdated": {
-    "message": "chrome-use CLI $LATEST$ is available (you have $CURRENT$).",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      },
-      "current": {
-        "content": "$2"
-      }
-    }
-  },
   "ext_version_cli_too_old": {
-    "message": "Your chrome-use CLI $CURRENT$ is too old for this extension. Update it to $LATEST$.",
+    "message": "CLI $CURRENT$. Install help",
     "placeholders": {
       "current": {
         "content": "$1"
-      },
-      "latest": {
-        "content": "$2"
       }
     }
   },
@@ -3875,45 +3852,6 @@
         "content": "$1"
       }
     }
-  },
-  "ext_version_cli_upgrading": {
-    "message": "Updating the chrome-use CLI…"
-  },
-  "ext_version_cli_failed": {
-    "message": "The CLI update did not finish. Run this in a terminal:"
-  },
-  "ext_version_cli_auto_failed": {
-    "message": "chrome-use CLI $LATEST$ could not be installed automatically. Run this in a terminal:",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_pending": {
-    "message": "Extension $VERSION$ is downloaded and installs once the agent is idle.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_updated": {
-    "message": "Extension updated to $VERSION$.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_hold_busy": {
-    "message": "Waiting: a command is running."
-  },
-  "ext_version_hold_recent": {
-    "message": "Waiting: the agent used the browser in the last minute."
-  },
-  "ext_version_hold_applying": {
-    "message": "Installing…"
   },
   "ext_version_action_upgrade_cli": {
     "message": "Update CLI"
@@ -3934,7 +3872,7 @@
     "message": "Couldn't start the update."
   },
   "ext_version_cli_legacy": {
-    "message": "Your chrome-use CLI is too old to update itself from here. Reinstall it in a terminal:"
+    "message": "Install help"
   },
   "sidepanel_copy_elements": {
     "message": "Copy elements"
@@ -3984,26 +3922,8 @@
   "panel_taint_title": { "message": "This command contains text from a web page" },
   "panel_taint_remote_exec": { "message": "This command downloads and runs code a web page pointed to" },
   "panel_taint_body": { "message": "The agent read these strings on a page, not in your messages. Pages can plant instructions for agents. Allow only if you meant this to run; it was not approved automatically." },
-  "panel_onboard_title": {"message": "Set up chrome-use on this computer"},
-  "panel_onboard_intro": {"message": "The panel works through a small local program that runs your coding agent (Codex, Claude Code, OpenCode or Pi) on this computer. It is not installed yet."},
-  "panel_onboard_mac_step_download": {"message": "Download the installer below."},
-  "panel_onboard_mac_step_open": {"message": "Open it from the download bar, then double-click ChromeUse and choose Open. No password, no terminal."},
-  "panel_onboard_step_back": {"message": "Come back here. The panel connects by itself within a few seconds."},
-  "panel_onboard_win_step_open": {"message": "Open PowerShell (Start menu, type PowerShell)."},
-  "panel_onboard_win_step_paste": {"message": "Paste the command below and press Enter."},
-  "panel_onboard_linux_step_open": {"message": "Open a terminal."},
-  "panel_onboard_linux_step_paste": {"message": "Paste the command below and press Enter."},
-  "panel_onboard_download_mac": {"message": "Download for Mac"},
-  "panel_onboard_download_mac_arm": {"message": "Download for Mac (Apple silicon)"},
-  "panel_onboard_download_mac_intel": {"message": "Download for Mac (Intel)"},
-  "panel_onboard_terminal_instead": {"message": "Prefer the terminal?"},
-  "panel_onboard_terminal_command": {"message": "Install command"},
   "panel_onboard_waiting": {"message": "Waiting for chrome-use to answer…"},
   "panel_onboard_help": {"message": "Install help"},
-  "panel_onboard_downloading": {"message": "Downloading…"},
-  "panel_onboard_downloaded": {"message": "Downloaded. Open it to install."},
-  "panel_onboard_download_failed": {"message": "The download did not finish. Use the install command below instead."},
-  "panel_onboard_show_download": {"message": "Show in folder"},
   "panel_onboard_connected": {"message": "Connected"},
   "panel_onboard_popup_next": {"message": "Open the chrome-use side panel to pick an agent and ask your first question."},
   "panel_onboard_agents_title": {"message": "Your coding agents"},
@@ -4027,7 +3947,7 @@
   "panel_teach_stop": {"message": "Stop recording and review the steps"},
   "panel_teach_failed": {"message": "Recording could not start on this page."},
   "panel_teach_permission_denied": {"message": "Recording needs access to this site. Allow it when Chrome asks."},
-  "panel_teach_host_failed": {"message": "The chrome-use CLI did not answer. Update it (chrome-use upgrade) and try again."},
+  "panel_teach_host_failed": {"message": "The CLI did not answer. Follow the fork’s manual setup guide. https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"},
   "panel_teach_review_title": {"message": "Recorded flow: review before saving"},
   "panel_teach_name": {"message": "Name of the flow"},
   "panel_teach_param_secret": {"message": "`$NAME$` is a secret you typed (never stored). Pass it when you run the script: --arg-env $NAME$=YOUR_ENV_VAR", "placeholders": {"name": {"content": "$1"}}},

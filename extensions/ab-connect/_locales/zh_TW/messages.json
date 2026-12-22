@@ -775,7 +775,7 @@
     "message": "無法識別的投遞結果。沒有重發。"
   },
   "inspect_delivery_upgrade_required": {
-    "message": "這個站點有按路徑設定的目標或待確認的認領，當前 chrome-use 版本無法處理。沒有傳送。請執行 `chrome-use upgrade` 升級。"
+    "message": "這個站點有按路徑設定的目標或待確認的認領，當前 chrome-use 版本無法處理。沒有傳送。 請參閱此版本的手動安裝說明。 https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_delivery_with_note": {
     "message": "$message$注意：$warning$",
@@ -842,7 +842,7 @@
     "message": "這個頁面不能點選。"
   },
   "inspect_error_cli_too_old": {
-    "message": "當前 chrome-use CLI 版本太舊，不支援這個選擇；請執行 `chrome-use upgrade` 升級。"
+    "message": "當前 chrome-use CLI 版本太舊，不支援這個選擇。 請參閱此版本的手動安裝說明。 https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_error_enable_needs_click": {
     "message": "需要在面板裡點選才能啟用。"
@@ -901,12 +901,6 @@
   },
   "inspect_host_offline_copy": {
     "message": "chrome-use 本地宿主未連線。複製仍然可用。"
-  },
-  "inspect_install_ocs_body": {
-    "message": "ocs 負責把請求送到執行中的 Claude Code、Codex 或 Pi 會話。在終端裡執行下面的命令，然後點「重新檢查」。草稿會保留。"
-  },
-  "inspect_install_ocs_title": {
-    "message": "安裝 ocs 才能投遞到你的 agent 會話"
   },
   "inspect_instruction_placeholder": {
     "message": "要改什麼？"
@@ -2425,9 +2419,6 @@
   },
   "panel_old_build_busy": {
     "message": "這個 profile 上還有舊版 chrome-use 在執行，新版暫時接管不了。請先回應或停止下面的對話，然後重新傳送。"
-  },
-  "panel_old_build_force_hint": {
-    "message": "也可以在終端執行下面的命令，停止舊版的所有對話，讓新版直接接管："
   },
   "panel_old_build_open": {
     "message": "開啟"
@@ -3993,25 +3984,11 @@
   "bg_site_access_message": {
     "message": "點這裡允許 chrome-use 訪問所有網站，下次它就能自己關掉選單。"
   },
-  "ext_version_cli_outdated": {
-    "message": "chrome-use CLI 有新版本 $LATEST$（當前 $CURRENT$）。",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      },
-      "current": {
-        "content": "$2"
-      }
-    }
-  },
   "ext_version_cli_too_old": {
-    "message": "chrome-use CLI $CURRENT$ 太舊，這個擴充套件用不了。請更新到 $LATEST$。",
+    "message": "CLI $CURRENT$. 安裝幫助",
     "placeholders": {
       "current": {
         "content": "$1"
-      },
-      "latest": {
-        "content": "$2"
       }
     }
   },
@@ -4022,45 +3999,6 @@
         "content": "$1"
       }
     }
-  },
-  "ext_version_cli_upgrading": {
-    "message": "正在更新 chrome-use CLI…"
-  },
-  "ext_version_cli_failed": {
-    "message": "CLI 沒更新成功。請在終端執行："
-  },
-  "ext_version_cli_auto_failed": {
-    "message": "chrome-use CLI $LATEST$ 自動安裝失敗。請在終端執行：",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_pending": {
-    "message": "擴充套件新版本 $VERSION$ 已下載，agent 空閒後自動更新。",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_updated": {
-    "message": "擴充套件已更新到 $VERSION$。",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_hold_busy": {
-    "message": "等待中：有命令正在執行。"
-  },
-  "ext_version_hold_recent": {
-    "message": "等待中：agent 一分鐘內用過瀏覽器。"
-  },
-  "ext_version_hold_applying": {
-    "message": "正在安裝…"
   },
   "ext_version_action_upgrade_cli": {
     "message": "更新 CLI"
@@ -4081,7 +4019,7 @@
     "message": "沒能開始更新。"
   },
   "ext_version_cli_legacy": {
-    "message": "chrome-use CLI 太舊，沒法在這裡自動更新。請在終端重新安裝："
+    "message": "安裝幫助"
   },
   "sidepanel_copy_elements": {
     "message": "複製元素"
@@ -4143,65 +4081,11 @@
   "panel_taint_body": {
     "message": "下面這些字串是智慧體在網頁上讀到的，不是你發的訊息裡的。網頁可能埋了給智慧體的指令。確認是你要執行的再允許；它沒有被自動批准。"
   },
-  "panel_onboard_title": {
-    "message": "在這臺電腦上裝好 chrome-use"
-  },
-  "panel_onboard_intro": {
-    "message": "側欄要靠本機一個小程式來執行你的程式設計 agent（Codex、Claude Code、OpenCode 或 Pi）。它還沒裝。"
-  },
-  "panel_onboard_mac_step_download": {
-    "message": "點下面的按鈕下載安裝包。"
-  },
-  "panel_onboard_mac_step_open": {
-    "message": "在下載欄裡開啟它，雙擊 ChromeUse，再點「開啟」。不用密碼，不用終端。"
-  },
-  "panel_onboard_step_back": {
-    "message": "回到這裡，幾秒內側欄會自己連上。"
-  },
-  "panel_onboard_win_step_open": {
-    "message": "開啟 PowerShell（開始選單裡搜 PowerShell）。"
-  },
-  "panel_onboard_win_step_paste": {
-    "message": "貼上下面的命令，按回車。"
-  },
-  "panel_onboard_linux_step_open": {
-    "message": "開啟終端。"
-  },
-  "panel_onboard_linux_step_paste": {
-    "message": "貼上下面的命令，按回車。"
-  },
-  "panel_onboard_download_mac": {
-    "message": "下載 Mac 版"
-  },
-  "panel_onboard_download_mac_arm": {
-    "message": "下載 Mac 版（Apple 晶片）"
-  },
-  "panel_onboard_download_mac_intel": {
-    "message": "下載 Mac 版（Intel）"
-  },
-  "panel_onboard_terminal_instead": {
-    "message": "想用終端裝？"
-  },
-  "panel_onboard_terminal_command": {
-    "message": "安裝命令"
-  },
   "panel_onboard_waiting": {
     "message": "正在等 chrome-use 響應…"
   },
   "panel_onboard_help": {
     "message": "安裝幫助"
-  },
-  "panel_onboard_downloading": {
-    "message": "正在下載…"
-  },
-  "panel_onboard_downloaded": {
-    "message": "下載好了，開啟它安裝。"
-  },
-  "panel_onboard_download_failed": {
-    "message": "下載沒完成。請改用下面的安裝命令。"
-  },
-  "panel_onboard_show_download": {
-    "message": "在資料夾中顯示"
   },
   "panel_onboard_connected": {
     "message": "已連線"
@@ -4278,7 +4162,7 @@
     "message": "錄製需要訪問這個網站的許可權。Chrome 詢問時請允許。"
   },
   "panel_teach_host_failed": {
-    "message": "chrome-use 命令列沒有響應。請先更新（chrome-use upgrade）再試。"
+    "message": "命令列沒有響應。請參閱此版本的手動安裝說明。 https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "panel_teach_review_title": {
     "message": "錄製的流程：儲存前請檢查"

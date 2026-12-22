@@ -775,7 +775,7 @@
     "message": "Hasil pengiriman tidak dikenali. Tidak membenci."
   },
   "inspect_delivery_upgrade_required": {
-    "message": "Situs ini memiliki target jalur spesifik atau klaim tertunda yang tidak dapat diterapkan oleh versi chrome-use ini. Tidak ada yang dikirim. Tingkatkan dengan `chrome-use upgrade`."
+    "message": "Situs ini memiliki target jalur spesifik atau klaim tertunda yang tidak dapat diterapkan oleh versi chrome-use ini. Tidak ada yang dikirim. Lihat panduan pemasangan manual fork di https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_delivery_with_note": {
     "message": "$message$ Catatan: $warning$",
@@ -842,7 +842,7 @@
     "message": "Halaman ini tidak dapat diperiksa."
   },
   "inspect_error_cli_too_old": {
-    "message": "chrome-use CLI ini terlalu tua untuk pilihan ini; tingkatkan dengan `chrome-use upgrade`."
+    "message": "chrome-use CLI ini terlalu tua untuk pilihan ini. Lihat panduan pemasangan manual fork di https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "inspect_error_enable_needs_click": {
     "message": "Mengaktifkannya memerlukan satu klik di panel."
@@ -901,12 +901,6 @@
   },
   "inspect_host_offline_copy": {
     "message": "Host asli chrome-use tidak terhubung. Salinan masih berfungsi."
-  },
-  "inspect_install_ocs_body": {
-    "message": "ocs membawa permintaan Anda ke sesi Claude Code, Codex, atau Pi yang sedang berjalan. Jalankan ini di terminal, lalu tekan Periksa lagi. Draf Anda disimpan."
-  },
-  "inspect_install_ocs_title": {
-    "message": "Instal ocs untuk dikirimkan ke sesi agen Anda"
   },
   "inspect_instruction_placeholder": {
     "message": "Apa yang harus diubah?"
@@ -2425,9 +2419,6 @@
   },
   "panel_old_build_busy": {
     "message": "Versi chrome-use yang lebih lama masih berjalan untuk profil ini, jadi pembaruan belum dapat mengambil alih. Jawab atau hentikan percakapan di bawah, lalu kirim lagi."
-  },
-  "panel_old_build_force_hint": {
-    "message": "Atau jalankan ini di terminal untuk menghentikan setiap percakapan di versi lama dan biarkan pembaruan mengambil alih:"
   },
   "panel_old_build_open": {
     "message": "Buka"
@@ -3993,25 +3984,11 @@
   "bg_site_access_message": {
     "message": "Klik untuk mengizinkan chrome-use di semua situs, sehingga dapat menutup menunya sendiri di lain waktu."
   },
-  "ext_version_cli_outdated": {
-    "message": "chrome-use CLI $LATEST$ tersedia (Anda memiliki $CURRENT$).",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      },
-      "current": {
-        "content": "$2"
-      }
-    }
-  },
   "ext_version_cli_too_old": {
-    "message": "chrome-use CLI $CURRENT$ Anda terlalu tua untuk ekstensi ini. Perbarui ke $LATEST$.",
+    "message": "CLI $CURRENT$. Instal bantuan",
     "placeholders": {
       "current": {
         "content": "$1"
-      },
-      "latest": {
-        "content": "$2"
       }
     }
   },
@@ -4022,45 +3999,6 @@
         "content": "$1"
       }
     }
-  },
-  "ext_version_cli_upgrading": {
-    "message": "Memperbarui chrome-use CLI…"
-  },
-  "ext_version_cli_failed": {
-    "message": "Pembaruan CLI tidak selesai. Jalankan ini di terminal:"
-  },
-  "ext_version_cli_auto_failed": {
-    "message": "chrome-use CLI $LATEST$ tidak dapat diinstal secara otomatis. Jalankan ini di terminal:",
-    "placeholders": {
-      "latest": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_pending": {
-    "message": "Ekstensi $VERSION$ diunduh dan dipasang setelah agen menganggur.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_ext_updated": {
-    "message": "Ekstensi diperbarui ke $VERSION$.",
-    "placeholders": {
-      "version": {
-        "content": "$1"
-      }
-    }
-  },
-  "ext_version_hold_busy": {
-    "message": "Menunggu: sebuah perintah sedang berjalan."
-  },
-  "ext_version_hold_recent": {
-    "message": "Menunggu: agen menggunakan browser pada menit terakhir."
-  },
-  "ext_version_hold_applying": {
-    "message": "Memasang…"
   },
   "ext_version_action_upgrade_cli": {
     "message": "Perbarui CLI"
@@ -4081,7 +4019,7 @@
     "message": "Tidak dapat memulai pembaruan."
   },
   "ext_version_cli_legacy": {
-    "message": "chrome-use CLI Anda terlalu tua untuk memperbarui dirinya sendiri dari sini. Instal ulang di terminal:"
+    "message": "Instal bantuan"
   },
   "sidepanel_copy_elements": {
     "message": "Salin elemen"
@@ -4143,65 +4081,11 @@
   "panel_taint_body": {
     "message": "Agen membaca string ini di halaman, bukan di pesan Anda. Halaman dapat mencantumkan instruksi untuk agen. Izinkan hanya jika Anda bermaksud menjalankannya; itu tidak disetujui secara otomatis."
   },
-  "panel_onboard_title": {
-    "message": "Siapkan chrome-use di komputer ini"
-  },
-  "panel_onboard_intro": {
-    "message": "Panel bekerja melalui program lokal kecil yang menjalankan agen pengkodean Anda (Codex, Claude Code, OpenCode atau Pi) di komputer ini. Itu belum diinstal."
-  },
-  "panel_onboard_mac_step_download": {
-    "message": "Unduh penginstal di bawah ini."
-  },
-  "panel_onboard_mac_step_open": {
-    "message": "Buka dari bilah unduhan, lalu klik dua kali ChromeUse dan pilih Buka. Tanpa kata sandi, tanpa terminal."
-  },
-  "panel_onboard_step_back": {
-    "message": "Kembalilah ke sini. Panel terhubung dengan sendirinya dalam beberapa detik."
-  },
-  "panel_onboard_win_step_open": {
-    "message": "Buka PowerShell (menu Mulai, ketik PowerShell)."
-  },
-  "panel_onboard_win_step_paste": {
-    "message": "Rekatkan perintah di bawah ini dan tekan Enter."
-  },
-  "panel_onboard_linux_step_open": {
-    "message": "Buka terminal."
-  },
-  "panel_onboard_linux_step_paste": {
-    "message": "Rekatkan perintah di bawah ini dan tekan Enter."
-  },
-  "panel_onboard_download_mac": {
-    "message": "Unduh untuk Mac"
-  },
-  "panel_onboard_download_mac_arm": {
-    "message": "Unduh untuk Mac (Apple silikon)"
-  },
-  "panel_onboard_download_mac_intel": {
-    "message": "Unduh untuk Mac (Intel)"
-  },
-  "panel_onboard_terminal_instead": {
-    "message": "Lebih suka terminal?"
-  },
-  "panel_onboard_terminal_command": {
-    "message": "Instal perintah"
-  },
   "panel_onboard_waiting": {
     "message": "Menunggu chrome-use menjawab…"
   },
   "panel_onboard_help": {
     "message": "Instal bantuan"
-  },
-  "panel_onboard_downloading": {
-    "message": "Mengunduh…"
-  },
-  "panel_onboard_downloaded": {
-    "message": "Diunduh. Buka untuk menginstal."
-  },
-  "panel_onboard_download_failed": {
-    "message": "Pengunduhan tidak selesai. Gunakan perintah install di bawah ini sebagai gantinya."
-  },
-  "panel_onboard_show_download": {
-    "message": "Tampilkan di folder"
   },
   "panel_onboard_connected": {
     "message": "Terhubung"
@@ -4278,7 +4162,7 @@
     "message": "Perekaman memerlukan akses ke situs ini. Izinkan ketika Chrome bertanya."
   },
   "panel_teach_host_failed": {
-    "message": "chrome-use CLI tidak menjawab. Perbarui (peningkatan chrome-use) dan coba lagi."
+    "message": "CLI tidak merespons. Lihat panduan pemasangan manual fork. https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md"
   },
   "panel_teach_review_title": {
     "message": "Alur yang direkam: tinjau sebelum disimpan"
