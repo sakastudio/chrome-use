@@ -2613,6 +2613,35 @@ fn main() {
         return;
     }
 
+    // Handle doctor separately (doesn't need daemon; spawns its own scratch
+    // session for the live launch test).
+    if clean.first().map(|s| s.as_str()) == Some("doctor") {
+        let opts = doctor::DoctorOptions {
+            offline: args.iter().any(|a| a == "--offline"),
+            quick: args.iter().any(|a| a == "--quick"),
+            fix: args.iter().any(|a| a == "--fix"),
+            json: flags.json,
+        };
+        exit(doctor::run_doctor(opts));
+    }
+
+    // `diag pages` (#521): a read-only, versioned page report on its own
+    // diagnostic connection. It runs before any daemon or relay self-heal:
+    // it starts no daemon, opens no tab and restarts nothing.
+    if clean.first().map(|s| s.as_str()) == Some("diag") {
+        exit(diag::run(&clean[1..], &flags));
+    }
+
+    // Handle MCP stdio server mode. This must never share stdout with normal
+    // CLI output — stdout is reserved for newline-delimited JSON-RPC messages.
+    if clean.first().map(|s| s.as_str()) == Some("mcp") {
+        if let Err(err) = mcp::run_mcp(&clean[1..]) {
+            eprintln!("{} {}", color::error_indicator(), err);
+            exit(1);
+        }
+        return;
+    }
+
     // `auth autologin …` (#481): the stored login-wall decisions; no daemon.
     if clean.first().map(|s| s.as_str()) == Some("auth")
         && clean.get(1).map(|s| s.as_str()) == Some("autologin")
