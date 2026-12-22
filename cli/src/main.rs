@@ -2526,13 +2526,6 @@ fn main() {
         exit(fork_policy::refuse(reason, flags.json));
     }
 
-    // `mobile …` (the phone gateway) parses its own options; global flags such
-    // as `--profile` mean something else there.
-    if clean.first().map(String::as_str) == Some("mobile") {
-        let at = args.iter().position(|a| a == "mobile").unwrap_or(0);
-        exit(mobile::run_cli(&args[at + 1..]));
-    }
-
     // Loudly warn when launching a fresh browser with no profile: it gets a
     // temporary EMPTY profile (no cookies / no login). For logged-in sites the
     // user almost always wants --profile auto (their real Chrome profile).
@@ -2620,85 +2613,11 @@ fn main() {
         return;
     }
 
-    // Handle upgrade separately
-    if clean.first().map(|s| s.as_str()) == Some("upgrade") {
-        run_upgrade(&args);
-        return;
-    }
-
-    // Handle doctor separately (doesn't need daemon; spawns its own scratch
-    // session for the live launch test).
-    if clean.first().map(|s| s.as_str()) == Some("doctor") {
-        let opts = doctor::DoctorOptions {
-            offline: args.iter().any(|a| a == "--offline"),
-            quick: args.iter().any(|a| a == "--quick"),
-            fix: args.iter().any(|a| a == "--fix"),
-            json: flags.json,
-        };
-        exit(doctor::run_doctor(opts));
-    }
-
-    // `diag pages` (#521): a read-only, versioned page report on its own
-    // diagnostic connection. It runs before any daemon or relay self-heal:
-    // it starts no daemon, opens no tab and restarts nothing.
-    if clean.first().map(|s| s.as_str()) == Some("diag") {
-        exit(diag::run(&clean[1..], &flags));
-    }
-
-    // Handle MCP stdio server mode. This must never share stdout with normal
-    // CLI output — stdout is reserved for newline-delimited JSON-RPC messages.
-    if clean.first().map(|s| s.as_str()) == Some("mcp") {
-        if let Err(err) = mcp::run_mcp(&clean[1..]) {
-            eprintln!("{} {}", color::error_indicator(), err);
-            exit(1);
-        }
-        return;
-    }
-
-    // Handle dashboard subcommand
-    if clean.first().map(|s| s.as_str()) == Some("dashboard") {
-        match clean.get(1).map(|s| s.as_str()) {
-            Some("start") | None => {
-                let port = clean
-                    .iter()
-                    .position(|a| a == "--port")
-                    .and_then(|i| clean.get(i + 1))
-                    .and_then(|s| s.parse::<u16>().ok())
-                    .unwrap_or(4848);
-                run_dashboard_start(port, flags.json);
-                return;
-            }
-            Some("stop") => {
-                run_dashboard_stop(flags.json);
-                return;
-            }
-            Some(unknown) => {
-                eprintln!(
-                    "{} Unknown dashboard subcommand: {}",
-                    color::error_indicator(),
-                    unknown
-                );
-                exit(1);
-            }
-        }
-    }
-
     // `auth autologin …` (#481): the stored login-wall decisions; no daemon.
     if clean.first().map(|s| s.as_str()) == Some("auth")
         && clean.get(1).map(|s| s.as_str()) == Some("autologin")
     {
         exit(autologin::run_cli(&clean[2..], flags.json));
-    }
-
-    // `inspect link|unlink|list`: the session side of Inspect & Ask. Plain
-    // `inspect` (DevTools) still goes to the daemon.
-    if clean.first().map(|s| s.as_str()) == Some("inspect")
-        && matches!(
-            clean.get(1).map(|s| s.as_str()),
-            Some("link" | "unlink" | "list")
-        )
-    {
-        exit(agent_panel::run_inspect_cli(&clean[1..], flags.json));
     }
 
     // `teach compile <recording.json>`: no browser, no daemon.
@@ -3176,13 +3095,6 @@ fn main() {
     // painful to drive. Data for the next round of features.
     if clean.first().map(|s| s.as_str()) == Some("friction") {
         friction::run_friction(&clean[1..], flags.json);
-        return;
-    }
-
-    // `report` (no daemon): draft a redacted GitHub issue from the friction
-    // log; `--submit` files it only with the user's OK (report.rs).
-    if clean.first().map(|s| s.as_str()) == Some("report") {
-        report::run_report(&clean[1..], &args, &flags.session, flags.json);
         return;
     }
 
