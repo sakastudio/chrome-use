@@ -667,9 +667,16 @@ fn write_private(dst: &Path, bytes: &[u8]) -> io::Result<()> {
 /// Write owner-only to a temp file beside `dst`, then rename it over `dst`, so
 /// a reader never sees half a copy. The directory is created owner-only.
 pub(crate) fn write_atomically(dst: &Path, bytes: &[u8]) -> io::Result<()> {
-    let dir = dst
+    use std::io::Write;
+
+    let parent = dst
         .parent()
         .ok_or_else(|| io::Error::other("no parent directory"))?;
+    let dir = if parent.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        parent
+    };
     if !dir.is_dir() {
         let mut builder = std::fs::DirBuilder::new();
         builder.recursive(true);
@@ -680,12 +687,10 @@ pub(crate) fn write_atomically(dst: &Path, bytes: &[u8]) -> io::Result<()> {
         }
         builder.create(dir)?;
     }
-    let tmp = dst.with_extension(format!("tmp.{}", std::process::id()));
-    let written = write_private(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, dst));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    written
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    tmp.write_all(bytes)?;
+    tmp.persist(dst).map_err(|error| error.error)?;
+    Ok(())
 }
 
 /// Whether reads under `path`'s location are refused right now: the console is
@@ -716,6 +721,23 @@ mod tests {
     }
 
     const CHROME: &str = "/Users/u/Library/Application Support/Google/Chrome/Local State";
+
+    #[cfg(unix)]
+    #[test]
+    fn atomic_write_replaces_old_permissions_with_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("state.json");
+        std::fs::write(&file, b"old").unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        write_atomically(&file, b"new").unwrap();
+
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+    }
 
     #[test]
     fn eintr_is_one_attempt_then_blocked_and_remembered() {
