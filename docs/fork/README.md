@@ -5,14 +5,15 @@
 
 ## macOS で追加する
 
-1. Chrome の拡張一覧でストア版を無効にします。管理ポリシーで無効にできない場合は、そのポリシーを設定した方法で解除します。
-2. このリポジトリの `hardened` をチェックアウトし、下のコマンドを実行します。Node.js と Rust のツールチェーンが必要です。CLI は既定で `~/.local/bin/chrome-use` に入ります。
-3. Chrome で `chrome://extensions` を開き、「デベロッパー モード」→「パッケージ化されていない拡張機能を読み込む」で `~/Applications/chrome-use-extension` を選びます。拡張名は **chrome-use fork (手動更新)** です。使うプロファイルごとに追加します。
-4. `~/.local/bin/chrome-use browsers` で接続を確認します。ターミナルで `chrome-use` とだけ書く場合は `command -v chrome-use` でこのパスが選ばれるか確認できます。
+1. `command -v chrome-use` で今の CLI の絶対パスを控えます。旧 CLI が導入先と重なる場合は、上書き前に別の場所へ実行ファイルをコピーし、その絶対パスも控えます。ホスト登録先を変えて使っている場合は、その設定も控えます。
+2. 対象の Chrome を使う作業が終わってから、拡張一覧でストア版を無効にします。管理ポリシーで無効にできない場合は、ここで止めて管理者に対象のポリシーの解除を依頼します。
+3. このリポジトリの `hardened` をチェックアウトし、リポジトリ直下で下のコマンドを実行します。Node.js と Rust のツールチェーンが必要です。CLI は既定で `~/.local/bin/chrome-use` に入ります。導入した Git のコミットを `git rev-parse HEAD` で控えます。
+4. Chrome で `chrome://extensions` を開き、「デベロッパー モード」→「パッケージ化されていない拡張機能を読み込む」で `~/Applications/chrome-use-extension` を選びます。拡張名は **chrome-use fork (手動更新)** です。使うプロファイルごとに追加します。
+5. `"$HOME/.local/bin/chrome-use" browsers` を実行し、対象のプロファイル名やアカウントで自分の行を探し、`RELAY LISTENER` が `yes (pairing unverified)` になっていることを確認します。続けて `"$HOME/.local/bin/chrome-use" --browser <プロファイル名> status` を実行し、`Extension relay: up` と、`Native host` の `live`・`installed` の版が、今回ビルドした `cli/target/release/chrome-use --version` の版と一致することを確認します。普段 `chrome-use` とだけ書く場合は、`command -v chrome-use` でも fork のパスになっていることを確認します。
 
 ```sh
-node scripts/fork/export-extension.mjs
-scripts/fork/install-cli.sh
+node scripts/fork/export-extension.mjs &&
+scripts/fork/install-cli.sh &&
 "$HOME/.local/bin/chrome-use" extension install
 ```
 
@@ -20,11 +21,21 @@ scripts/fork/install-cli.sh
 
 拡張の ID は `ciiljdlhdpfckdcfkphgmfalanpdejep` です。現用 CLI 1.5.123 でもこの ID で接続できます。自動更新やアダプター取得をコードで止めているのは fork の CLI です。
 
-## 更新とロールバック
+## 更新する
 
-- 更新は、レビュー済みのコミットで書き出しと CLI 導入を再実行します。既存セッションを止め、拡張一覧の fork の行で「再読み込み」を押すと、置き換えた拡張と CLI で接続し直せます。
-- CLI を一つ前に戻すには `scripts/fork/install-cli.sh --rollback` を実行します。導入先を `CHROME_USE_INSTALL_DIR` で変えた場合は同じ値を渡します。バックアップの無い初回導入を戻すときは、fork の拡張を無効にし、以前の CLI でホストを再登録します。
-- 拡張を戻すには、戻したい Git コミットをチェックアウトして書き出し直し、拡張一覧でその行を再読み込みします。ストア版に戻す場合は以前の CLI でホストを登録し直してからストア版を有効にします。
+対象の Chrome を使う作業が終わったら、今回使ったセッションを `chrome-use session stop <名前>` で終了します。今使っているコミットを控えてから、更新するコミットをチェックアウトして次を実行します。更新後のコミットも控えます。
+
+```sh
+node scripts/fork/export-extension.mjs &&
+scripts/fork/install-cli.sh
+```
+
+CLI の絶対パスを変えた場合は、新しい CLI で `extension install` を実行してから進みます。拡張一覧の fork の行で「再読み込み」を押し、導入時と同じ手順で接続を確認します。
+
+## 戻す
+
+- **前の fork に戻す**。セッションを終了し、`scripts/fork/install-cli.sh --rollback` で CLI を一つ前に戻します。導入先を `CHROME_USE_INSTALL_DIR` で変えた場合は同じ値を渡します。CLI と同じコミットをチェックアウトし、`node scripts/fork/export-extension.mjs` で拡張を書き出し直します。拡張一覧の fork の行で「再読み込み」を押し、接続を確認します。
+- **初回導入を取り消してストア版に戻す**。セッションを終了し、対象プロファイルの fork の拡張を無効にします。控えておいた旧 CLI の絶対パスで `extension install --no-profile --no-open` を実行してホストを登録します。旧 CLI で登録先を指定していた場合は同じ設定を使います。ストア版を有効にし、旧 CLI の `browsers` で対象プロファイルの接続を確認します。普段の `chrome-use` が旧 CLI を指すよう、必要なら PATH の順序を戻します。
 
 ## 上流から取り込む
 
