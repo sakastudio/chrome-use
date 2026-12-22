@@ -174,8 +174,10 @@ pub fn profile_window_verdict(windows: Result<Value, String>) -> Result<(), Stri
 pub fn old_extension_hint(policy_steps: Option<String>) -> String {
     match policy_steps {
         Some(steps) => format!(" ab-connect is older than 0.5.25. {steps} Then rerun."),
-        None => " ab-connect is older than 0.5.25: update it from chrome://extensions, then rerun."
-            .to_string(),
+        None => format!(
+            " ab-connect is older than 0.5.25. {} Then rerun.",
+            crate::connect::update_instruction()
+        ),
     }
 }
 
@@ -485,7 +487,7 @@ mod tests {
         let e = profile_window_verdict(Err("timed out".to_string())).unwrap_err();
         assert!(e.starts_with(PROFILE_WINDOW_UNAVAILABLE), "{e}");
         let old = profile_window_verdict(Err("'ABExt.call' wasn't found".to_string())).unwrap_err();
-        assert!(old.contains("update it from chrome://extensions"), "{old}");
+        assert!(old.contains(crate::fork_policy::GUIDE_URL), "{old}");
     }
 
     /// #910: a policy-installed ab-connect has no Update button on its row, so
@@ -493,15 +495,15 @@ mod tests {
     /// facts are only read when the extension really is too old.
     #[test]
     fn a_too_old_policy_install_gets_steps_it_can_follow() {
-        let steps = "In that profile open chrome://policy and press \"Reload policies\".";
+        let steps = "Ask the administrator to remove the old extension policy.";
         let old = profile_window_verdict_with(Err("'ABExt.call' wasn't found".to_string()), || {
             Some(steps.to_string())
         })
         .unwrap_err();
         assert!(old.starts_with(PROFILE_WINDOW_UNAVAILABLE), "{old}");
         assert!(old.contains("older than 0.5.25"), "{old}");
-        assert!(old.contains("Reload policies"), "{old}");
-        assert!(!old.contains("update it from chrome://extensions"), "{old}");
+        assert!(old.contains(steps), "{old}");
+        assert!(!old.contains("Developer mode → Update"), "{old}");
         assert!(old.trim_end().ends_with("Then rerun."), "{old}");
 
         let mut asked = false;

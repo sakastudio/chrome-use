@@ -159,17 +159,8 @@ pub fn run_connect(args: &[String], json: bool) {
         .and_then(|v| v.as_str());
     let policy = managed_policy_state();
     let (_, old_ids) = approved_config_profiles();
-    // Only ask the Web Store when the numbers already disagree — the happy path
-    // stays network-free, and the answer is what decides whether the user has
-    // anything to update to at all (#186).
-    let version_mismatch = [
-        live_extension_version.as_deref(),
-        extension_status.as_ref().and_then(|s| s.version.as_deref()),
-    ]
-    .into_iter()
-    .flatten()
-    .any(|v| v != expected_extension_version);
-    let store_extension_version = version_mismatch.then(store_extension_version).flatten();
+    // Keep the JSON field for callers. The fork does not query the store.
+    let store_extension_version = store_extension_version();
     if json {
         println!(
             "{}",
@@ -226,12 +217,6 @@ pub fn run_connect(args: &[String], json: bool) {
         println!("  Web Store extension id: {STORE_EXTENSION_ID}");
         println!("  unpacked/dev extension id: {EXTENSION_ID}");
         println!("  bundled extension version (ships with this CLI): {expected_extension_version}");
-        // An outdated live extension used to print a plain ✓ next to a
-        // different "expected" number, leaving the reader to diff two version
-        // strings and with nothing to run (issue #183). Say which it is, and
-        // how to fix it — but only call it outdated when a NEWER build is
-        // actually published (#186): the bundled version regularly runs ahead
-        // of the Web Store, and "Update" cannot install what isn't released.
         match &live_extension_version {
             Some(ver) => println!(
                 "{}",
@@ -285,12 +270,7 @@ pub fn run_connect(args: &[String], json: bool) {
             ),
         }
         if let Some(status) = extension_status {
-            print_chrome_extension_status(
-                &status,
-                expected_extension_version,
-                store_extension_version.as_deref(),
-                policy == PolicyState::Active,
-            );
+            print_chrome_extension_status(&status, expected_extension_version);
         } else {
             println!("  Chrome profile extension status: not found in any Chrome profile");
         }
@@ -1717,29 +1697,16 @@ pub fn ext_version_line(live: &str, bundled: &str, store: Option<&str>) -> Strin
         ExtVersionVerdict::Current => format!("✓ live extension version: {live}"),
         ExtVersionVerdict::AheadOfBundled => format!("  ! {}", newer_extension_hint(live, bundled)),
         ExtVersionVerdict::BehindStore { store } => format!(
-            "  ! live extension version: {live} — OUTDATED, the Web Store serves {store}.\n\
-             \x20   Update it at chrome://extensions (turn on Developer mode → Update), or \
-             reload the unpacked build."
+            "  ! live extension version: {live} — OUTDATED (bundled {bundled}, published {store}). {}",
+            update_instruction()
         ),
-        ExtVersionVerdict::NewestPublished { store } => format!(
-            "✓ live extension version: {live} — the newest build published on the Web Store \
-             ({store}).\n\
-             \x20   This CLI bundles {bundled}, which isn't published yet: there is nothing to \
-             update to,\n\
-             \x20   and nothing is broken. To run the bundled build now, load \
-             extensions/ab-connect unpacked."
-        ),
-        ExtVersionVerdict::AheadOfStore { store } => format!(
-            "✓ live extension version: {live} — ahead of everything published on the Web Store \
-             ({store}),\n\
-             \x20   behind the {bundled} this CLI bundles."
+        ExtVersionVerdict::NewestPublished { store } | ExtVersionVerdict::AheadOfStore { store } => format!(
+            "  live extension version: {live} (bundled {bundled}, published {store}). {}",
+            update_instruction()
         ),
         ExtVersionVerdict::BehindBundledStoreUnknown => format!(
-            "  live extension version: {live} (this CLI bundles {bundled}; couldn't reach the \
-             Web Store\n\
-             \x20   to see which build is published — offline?). If a newer one exists: \
-             chrome://extensions\n\
-             \x20   → Developer mode → Update."
+            "  live extension version: {live} (this CLI bundles {bundled}). {}",
+            update_instruction()
         ),
     }
 }
@@ -1818,16 +1785,6 @@ pub fn update_instruction() -> String {
     format!("Export the extension and reload its entry in chrome://extensions. {}", crate::fork_policy::GUIDE_URL)
 }
 
-/// How to pull an update into a policy-installed extension, whose own row in
-/// chrome://extensions has no Update button (#186, #910). Every step is
-/// something the user can do on that screen; chrome-use has no command that
-/// updates an extension too old to answer it.
-pub const POLICY_UPDATE_STEPS: &str = "In that profile open chrome://policy and press \
-     \"Reload policies\", then open chrome://extensions, enable Developer mode and press the \
-     Update button in the toolbar (not on the extension's row). If the version still does not \
-     change, quit Chrome completely and reopen it: Chrome checks policy-installed extensions \
-     for updates at startup.";
-
 /// Whether ab-connect in the profile behind relay endpoint `ws` was installed
 /// by policy (#910). In order: the install type the extension itself reported
 /// (newer builds only; `admin` is chrome.management's word for a policy
@@ -1883,24 +1840,14 @@ fn same_relay_endpoint(a: &str, b: &str) -> bool {
     a.trim().trim_end_matches('/') == b.trim().trim_end_matches('/')
 }
 
-/// What to do about an extension too old for a command, in the profile
-/// behind `ws` (#910). The plain advice ("update it from chrome://extensions")
-/// points a policy install at a button that is not there.
+/// A policy-installed copy must be replaced with the unpacked fork.
 pub fn old_extension_update_steps(ws: &str) -> Option<String> {
-    if relay_profile_policy_installed(ws) != Some(true) {
-        return None;
-    }
-    let mut steps = format!(
-        "ab-connect in this profile was installed by policy (the building icon at \
-         chrome://extensions), so its row has no Update button. {POLICY_UPDATE_STEPS}"
-    );
-    if let PolicyState::Stale(entry) = managed_policy_state() {
-        steps.push_str(&format!(
-            " This Mac's install policy for chrome-use is stale ({entry}), which can keep \
-             Chrome from updating it: run `chrome-use extension install` first."
-        ));
-    }
-    Some(steps)
+    (relay_profile_policy_installed(ws) == Some(true)).then(|| {
+        format!(
+            "ab-connect in this profile was installed by policy. Ask the administrator to remove the old extension policy. {}",
+            update_instruction()
+        )
+    })
 }
 
 /// One line naming the installed and published extension versions, when the
@@ -3078,56 +3025,14 @@ pub(crate) fn is_disabled_extension_blocker(error: &str) -> bool {
     error.starts_with(DISABLED_BLOCKER_PREFIX)
 }
 
-/// What to tell a user whose live extension is behind the published build.
-///
-/// Split by install route (#190). A Store install has a per-extension Update
-/// control and a permissions prompt to accept, so naming them is actionable. A
-/// policy force-install has neither: the row is greyed out under "installed by
-/// your administrator", Chrome grants new permissions itself, and updates land
-/// on Chrome's own schedule. Telling THAT user to "accept pending permissions"
-/// sends them looking for a button that does not exist on their screen.
-fn stale_extension_hint(live: &str, store: &str, managed_install: bool) -> String {
-    if managed_install {
-        format!(
-            "! active extension {live} is older than the published {store}. It was installed by \
-             policy, so Chrome updates it on its own schedule and grants any new permissions \
-             without asking — there is nothing to accept.\n\
-             \x20   To pull it now: chrome://extensions → enable Developer mode → Update \
-             (the toolbar button; the extension's own row has no update control), or restart \
-             Chrome."
-        )
-    } else {
-        format!(
-            "! active extension {live} is older than the published {store}; open \
-             chrome://extensions, accept pending permissions/reload, or restart Chrome"
-        )
-    }
+fn pending_update_hint(active: &str, downloaded: &str) -> String {
+    format!(
+        "! Chrome has a pending update for the old extension ({active} → {downloaded}). {}",
+        update_instruction()
+    )
 }
 
-/// Same split for an update Chrome has already downloaded but not activated.
-/// Restarting Chrome applies it either way; only the "accept permissions" half
-/// is Store-install-specific.
-fn pending_update_hint(active: &str, downloaded: &str, managed_install: bool) -> String {
-    if managed_install {
-        format!(
-            "! Chrome has a pending extension update: active {active} -> downloaded \
-             {downloaded}; restart Chrome to apply it (policy-installed: no permission \
-             prompt to accept)"
-        )
-    } else {
-        format!(
-            "! Chrome has a pending extension update: active {active} -> downloaded \
-             {downloaded}; restart Chrome or accept pending permissions"
-        )
-    }
-}
-
-fn print_chrome_extension_status(
-    status: &ChromeExtensionStatus,
-    expected_version: &str,
-    store_version: Option<&str>,
-    managed_install: bool,
-) {
+fn print_chrome_extension_status(status: &ChromeExtensionStatus, expected_version: &str) {
     let source = if status.id == STORE_EXTENSION_ID {
         "Web Store"
     } else {
@@ -3140,13 +3045,8 @@ fn print_chrome_extension_status(
     );
     if let Some(ver) = &status.version {
         println!("  active manifest version: {ver}");
-        // Only nag when a newer build is actually installable — being behind
-        // the bundled version while sitting on the newest PUBLISHED one is the
-        // normal state for Web Store users, not a problem to fix (#186).
-        if let ExtVersionVerdict::BehindStore { store } =
-            classify_ext_version(ver, expected_version, store_version)
-        {
-            println!("{}", stale_extension_hint(ver, &store, managed_install));
+        if crate::upgrade::version_is_newer(expected_version, ver) {
+            println!("  This CLI bundles {expected_version}. {}", update_instruction());
         }
     }
     if let Some(idle) = &status.idle_version {
@@ -3156,7 +3056,6 @@ fn print_chrome_extension_status(
                 pending_update_hint(
                     status.version.as_deref().unwrap_or("unknown"),
                     idle,
-                    managed_install,
                 )
             );
         }
@@ -7190,34 +7089,14 @@ printf '%s\000' "$HOME" "${CHROME_USE_RELAY_DIR-__unset__}" "$@"
     }
 
     #[test]
-    fn a_policy_installed_extension_is_never_told_to_accept_permissions() {
-        // #190: a forcelist install has no per-extension update control and no
-        // permission prompt — Chrome grants them itself. The Store wording sends
-        // that user hunting for a button their greyed-out row does not have.
-        let managed = stale_extension_hint("0.5.12", "0.5.17", true);
-        assert!(
-            !managed.contains("accept pending permissions"),
-            "managed hint must not name a prompt that never appears: {managed}"
-        );
-        assert!(managed.contains("Developer mode"), "{managed}");
-        assert!(managed.contains("without asking"), "{managed}");
-
-        // The Store install keeps the actionable wording.
-        let store = stale_extension_hint("0.5.12", "0.5.17", false);
-        assert!(store.contains("accept pending permissions"), "{store}");
-    }
-
-    #[test]
-    fn a_pending_update_only_mentions_permissions_for_store_installs() {
-        let managed = pending_update_hint("0.5.12", "0.5.17", true);
-        assert!(managed.contains("restart Chrome"), "{managed}");
-        assert!(
-            !managed.contains("or accept pending permissions"),
-            "{managed}"
-        );
-
-        let store = pending_update_hint("0.5.12", "0.5.17", false);
-        assert!(store.contains("accept pending permissions"), "{store}");
+    fn an_older_extension_and_a_pending_store_update_point_to_the_fork() {
+        let older = ext_version_line("0.5.12", "0.5.17", None);
+        let pending = pending_update_hint("0.5.12", "0.5.17");
+        for line in [older, pending] {
+            assert!(line.contains(crate::fork_policy::GUIDE_URL), "{line}");
+            assert!(!line.contains("accept pending permissions"), "{line}");
+            assert!(!line.contains("restart Chrome"), "{line}");
+        }
     }
 
     #[test]
@@ -7258,7 +7137,7 @@ printf '%s\000' "$HOME" "${CHROME_USE_RELAY_DIR-__unset__}" "$@"
         // and must say it when a newer build really is out there.
         let published = ext_version_line("0.5.12", "0.5.16", Some("0.5.12"));
         assert!(!published.contains("OUTDATED"), "{published}");
-        assert!(published.starts_with('✓'), "{published}");
+        assert!(published.contains(crate::fork_policy::GUIDE_URL), "{published}");
         assert!(ext_version_line("0.5.10", "0.5.16", Some("0.5.12")).contains("OUTDATED"));
     }
 
@@ -7556,16 +7435,6 @@ printf '%s\000' "$HOME" "${CHROME_USE_RELAY_DIR-__unset__}" "$@"
             Some(true)
         );
         assert_eq!(decide_policy_installed(None, None, false), None);
-    }
-
-    /// #910: the policy steps are things a user can do with no Update button
-    /// on the extension's row.
-    #[test]
-    fn policy_update_steps_need_no_row_button() {
-        assert!(POLICY_UPDATE_STEPS.contains("chrome://policy"));
-        assert!(POLICY_UPDATE_STEPS.contains("Reload policies"));
-        assert!(POLICY_UPDATE_STEPS.contains("toolbar"));
-        assert!(POLICY_UPDATE_STEPS.contains("quit Chrome"));
     }
 
     /// #910: a recorded endpoint nobody listens on is not "connected".

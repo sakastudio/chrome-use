@@ -17315,8 +17315,8 @@ fn tab_liveness_probe_warning(
                 return format!(
                     "tab is selected, but its liveness probe could not complete while \
                      ab-connect {live} is behind bundled {bundled_extension_version}; \
-                     this does not prove the renderer is unresponsive. Open \
-                     chrome://extensions, update/reload ab-connect, then retry"
+                     this does not prove the renderer is unresponsive. {} Then retry.",
+                    crate::connect::update_instruction()
                 );
             }
             None => {
@@ -17324,8 +17324,8 @@ fn tab_liveness_probe_warning(
                     "tab is selected, but the extension liveness probe could not complete \
                      and the live ab-connect version is unknown (bundled \
                      {bundled_extension_version}); this does not prove the renderer is \
-                     unresponsive. Open chrome://extensions, update/reload ab-connect, \
-                     then retry"
+                     unresponsive. {} Then retry.",
+                    crate::connect::update_instruction()
                 );
             }
             Some(_) => {}
@@ -17543,8 +17543,8 @@ fn tab_inspect_error_message(
         let current = live_extension_version.unwrap_or("unknown");
         return format!(
             "tab inspect requires ab-connect {TAB_INSPECT_MIN_EXTENSION_VERSION} or newer; \
-             current extension is {current} (bundled {bundled_extension_version}). Open \
-             chrome://extensions, update/reload ab-connect, then retry"
+             current extension is {current} (bundled {bundled_extension_version}). {} Then retry.",
+            crate::connect::update_instruction()
         );
     }
 
@@ -31191,12 +31191,12 @@ mod tests {
     }
 
     #[test]
-    fn unknown_extension_liveness_warning_requests_update_and_reload() {
+    fn unknown_extension_liveness_warning_links_to_fork_guide() {
         let warning = tab_liveness_probe_warning(true, None, "0.5.16");
 
         assert!(warning.contains("live ab-connect version is unknown"));
         assert!(warning.contains("bundled 0.5.16"));
-        assert!(warning.contains("update/reload ab-connect"));
+        assert!(warning.contains(crate::fork_policy::GUIDE_URL));
     }
 
     #[test]
