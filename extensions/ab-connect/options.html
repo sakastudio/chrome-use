@@ -82,7 +82,7 @@
   <header class="top">
     <div class="logo"><img src="icons/icon128.png" alt="" /></div>
     <div>
-      <h1 data-i18n="options_page_title">chrome-use settings</h1>
+      <h1><span data-i18n="options_page_title">chrome-use settings</span> (fork)</h1>
       <div class="tag" data-i18n="options_tagline">Local browser automation bridge</div>
     </div>
     <span class="ver" id="ver">v—</span>
@@ -140,23 +140,6 @@
       </div>
       <label class="toggle"><input type="checkbox" id="optNotify" /><span class="track"></span><span class="knob"></span></label>
     </div>
-    <div class="row">
-      <div class="grow">
-        <div class="name" data-i18n="options_turn_notify_name">Notify when a task finishes</div>
-        <div class="hint" data-i18n="options_turn_notify_hint">When a side-panel task finishes, fails, stops or waits for your approval, show a
-          notification and a count on the toolbar icon. Nothing is shown for the conversation the panel
-          already has open in the focused window.</div>
-      </div>
-      <label class="toggle"><input type="checkbox" id="optTurnNotify" /><span class="track"></span><span class="knob"></span></label>
-    </div>
-    <div class="row">
-      <div class="grow">
-        <div class="name" data-i18n="options_turn_sound_name">Play a sound when a task finishes</div>
-        <div class="hint" data-i18n="options_turn_sound_hint">A short chime when the conversation an open side panel shows finishes or waits for your
-          approval while the panel is hidden or its window is in the background.</div>
-      </div>
-      <label class="toggle"><input type="checkbox" id="optTurnSound" /><span class="track"></span><span class="knob"></span></label>
-    </div>
   </section>
 
   <!-- Task tab audio -->
@@ -179,21 +162,6 @@
     </div>
   </section>
 
-  <!-- Where side-panel agents work -->
-  <section class="card">
-    <h2 data-i18n="options_work_in_heading">Side-panel agent</h2>
-    <div class="row">
-      <div class="grow">
-        <div class="name" data-i18n="options_work_in_name">Agent works in</div>
-        <div class="hint" data-i18n="options_work_in_hint">This tab: a conversation in a tab's side panel works in that tab with your logins (it shows an AI badge, and you can take it back). Its own window: the agent opens its own tabs in a separate window. Each conversation can change this.</div>
-      </div>
-      <select id="optWorkIn" aria-label="Agent works in" data-i18n-aria-label="options_work_in_name">
-        <option value="tab" data-i18n="options_work_in_tab">This tab</option>
-        <option value="window" data-i18n="options_work_in_window">Its own window</option>
-      </select>
-    </div>
-  </section>
-
   <!-- Agent cursor -->
   <section class="card" id="cursorCard">
     <h2 data-i18n="options_cursor_heading">Agent cursor</h2>
@@ -207,38 +175,6 @@
       </div>
       <label class="toggle"><input type="checkbox" id="optCursor" /><span class="track"></span><span class="knob"></span></label>
     </div>
-  </section>
-
-  <!-- Inspect & Ask -->
-  <section class="card">
-    <h2 data-i18n="options_inspect_heading">Inspect &amp; Ask</h2>
-    <p class="lead" data-i18n="options_inspect_lead">Press the shortcut and click elements: they go into this tab's side-panel chat, or,
-      on a site set to Terminal session, to the coding session working on that project (via ocs) with their source location and a screenshot.</p>
-    <div class="row">
-      <div class="grow">
-        <div class="name" data-i18n="options_inspect_enable_name">Allow sending to terminal sessions (ocs)</div>
-        <div class="hint"><span id="inspectEnableHint">Off by default. Adding elements to the side-panel chat needs no setup; this switch is
-          for sending them to a terminal session over ocs. Nothing is injected into pages until you press the shortcut (Alt+Shift+C) or the popup button.</span>
-          <a href="#" id="inspectShortcuts" data-i18n="options_inspect_change_shortcut">Change the shortcut</a></div>
-      </div>
-      <label class="toggle"><input type="checkbox" id="optInspect" /><span class="track"></span><span class="knob"></span></label>
-    </div>
-    <div class="row">
-      <div class="grow">
-        <div class="name" data-i18n="options_inspect_editor_name">"Open in editor" uses</div>
-        <div class="hint" data-i18n="options_inspect_editor_hint">Source links open the file at the line in this editor.</div>
-      </div>
-      <select id="optInspectEditor" aria-label="Editor for source links" data-i18n-aria-label="options_inspect_editor_aria">
-        <option value="vscode">VS Code</option>
-        <option value="cursor">Cursor</option>
-        <option value="windsurf">Windsurf</option>
-        <option value="webstorm">WebStorm</option>
-        <option value="none" data-i18n="options_inspect_editor_none">Do not show</option>
-      </select>
-    </div>
-    <div class="name" style="margin-top:12px" data-i18n="options_inspect_bindings_heading">Sites bound to projects</div>
-    <div class="hint" id="inspectBindingsHint" data-i18n="options_inspect_bindings_loading">Loading…</div>
-    <div id="inspectBindings"></div>
   </section>
 
   <!-- Debugger banner -->
@@ -333,9 +269,7 @@
     <span class="privacy" data-i18n="options_privacy">Runs locally · no tracking · no cloud</span>
     <span style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
       <span class="saved" id="saved" data-i18n="options_saved">Saved ✓</span>
-      <a data-href="https://chrome-use.leeguoo.com" data-i18n="options_docs">Docs ↗</a>
-      <a id="repo" data-href="https://github.com/leeguooooo/chrome-use">GitHub ↗</a>
-      <a data-href="https://leeguoo.com">leeguoo.com ↗</a>
+      <a id="repo" data-href="https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md" data-i18n="options_docs">Docs ↗</a>
     </span>
   </footer>
 </div>

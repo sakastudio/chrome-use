@@ -12,13 +12,13 @@ import { CLOSE_RESTORED_CHOICE, CLOSE_RESTORED_POLICY, closeRestoredSwitchView }
 await i18nReady;
 applyI18n(document)
 
-const DEFAULTS = { ab_stealth: true, ab_notify: false, ab_turn_notify: true, ab_turn_sound: true, ab_cursor: false, ab_idle_detach_secs: 0, ab_work_in: 'tab', [MUTE_TASK_TABS]: true, [CLOSE_RESTORED_CHOICE]: false }
+const DEFAULTS = { ab_stealth: true, ab_notify: false, ab_cursor: false, ab_idle_detach_secs: 0, [MUTE_TASK_TABS]: true, [CLOSE_RESTORED_CHOICE]: false }
 const hasChrome = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync
 
 // ---- elements ----
 const el = (id) => document.getElementById(id)
 const dot = el('dot'), statusLabel = el('statusLabel'), statusSub = el('statusSub'), tabPill = el('tabPill')
-const optWorkIn = el('optWorkIn'), optNotify = el('optNotify'), optTurnNotify = el('optTurnNotify'), optTurnSound = el('optTurnSound'), optCursor = el('optCursor'), optIdleSecs = el('optIdleSecs')
+const optNotify = el('optNotify'), optCursor = el('optCursor'), optIdleSecs = el('optIdleSecs')
 const optMuteTaskTabs = el('optMuteTaskTabs')
 const optCloseRestored = el('optCloseRestored'), closeRestoredLocked = el('closeRestoredLocked')
 // The person's saved choice and the last managed answer the page saw.
@@ -89,13 +89,10 @@ el('ver').textContent = hasChrome ? 'v' + chrome.runtime.getManifest().version :
 
 loadSettings((s) => {
   optNotify.checked = !!s.ab_notify
-  optTurnNotify.checked = s.ab_turn_notify !== false
-  optTurnSound.checked = s.ab_turn_sound !== false
   optMuteTaskTabs.checked = s[MUTE_TASK_TABS] !== false
   closeRestoredChoice = s[CLOSE_RESTORED_CHOICE] === true
   renderCloseRestored()
   followCloseRestored()
-  optWorkIn.value = s.ab_work_in === 'window' ? 'window' : 'tab'
   optCursor.checked = !!s.ab_cursor
   optStealth.checked = s.ab_stealth !== false
   renderStealth()
@@ -103,8 +100,6 @@ loadSettings((s) => {
 })
 
 optNotify.addEventListener('change', () => save({ ab_notify: optNotify.checked }))
-optTurnNotify.addEventListener('change', () => save({ ab_turn_notify: optTurnNotify.checked }))
-optTurnSound.addEventListener('change', () => save({ ab_turn_sound: optTurnSound.checked }))
 optMuteTaskTabs.addEventListener('change', () => save({ [MUTE_TASK_TABS]: optMuteTaskTabs.checked }))
 optCloseRestored.addEventListener('change', () => {
   closeRestoredChoice = optCloseRestored.checked
@@ -141,7 +136,6 @@ function followCloseRestored() {
     })
   } catch {}
 }
-optWorkIn.addEventListener('change', () => save({ ab_work_in: optWorkIn.value === 'window' ? 'window' : 'tab' }))
 optCursor.addEventListener('change', () => save({ ab_cursor: optCursor.checked }))
 optStealth.addEventListener('change', () => { save({ ab_stealth: optStealth.checked }); renderStealth() })
 
@@ -181,34 +175,6 @@ document.querySelectorAll('[data-href]').forEach((a) => {
 queryStatus()
 setTimeout(queryStatus, 700)
 
-// ---- Inspect & Ask ----
-function renderInspectShortcut(shortcut) {
-  el('inspectEnableHint').textContent = t('options_inspect_enable_hint', shortcut)
-}
-renderInspectShortcut('Alt+Shift+C')
-const INSPECT_KEY = 'inspectSettings'
-const optInspect = el('optInspect'), optInspectEditor = el('optInspectEditor')
-function loadInspect() {
-  if (!hasChrome) return
-  chrome.storage.local.get(INSPECT_KEY, (stored) => {
-    const settings = stored?.[INSPECT_KEY] || {}
-    optInspect.checked = settings.enabled === true
-    optInspectEditor.value = settings.editor || 'vscode'
-  })
-  chrome.commands?.getAll?.((commands) => {
-    const command = (commands || []).find((c) => c.name === 'inspect-element')
-    if (command) renderInspectShortcut(command.shortcut || t('options_inspect_shortcut_not_set'))
-  })
-}
-function saveInspect(patch) {
-  if (!hasChrome) return
-  chrome.storage.local.get(INSPECT_KEY, (stored) => {
-    chrome.storage.local.set({ [INSPECT_KEY]: { ...(stored?.[INSPECT_KEY] || {}), ...patch } })
-    flashSaved()
-  })
-}
-optInspect?.addEventListener('change', () => saveInspect({ enabled: optInspect.checked }))
-optInspectEditor?.addEventListener('change', () => saveInspect({ editor: optInspectEditor.value }))
 // Site access (site-access.js): closes a password manager's menu on agent
 // tabs, and grants element picking for every http(s) site at once.
 const PICK_ALL = SITE_ACCESS
@@ -228,85 +194,3 @@ optPickAll?.addEventListener('change', async () => {
 chrome.permissions?.onAdded?.addListener(loadPickAll)
 chrome.permissions?.onRemoved?.addListener(loadPickAll)
 loadPickAll()
-el('inspectShortcuts')?.addEventListener('click', (event) => {
-  event.preventDefault()
-  if (hasChrome) chrome.tabs.create({ url: 'chrome://extensions/shortcuts' })
-})
-function inspectRequest(operation, params = {}) {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage({ type: 'ab-agent-request', operation, params }, (response) => {
-      if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message))
-      if (!response?.success) return reject(new Error(response?.error || t('options_request_failed')))
-      resolve(response.result)
-    })
-  })
-}
-function scopeText(origin, pathScope) {
-  return origin + (pathScope && pathScope !== '/' ? pathScope : '')
-}
-function inspectButton(label, onClick) {
-  const button = document.createElement('button'); button.className = 'btn'; button.textContent = label
-  button.addEventListener('click', async () => { button.disabled = true; try { await onClick() } catch (error) { el('inspectBindingsHint').textContent = error.message } renderBindings() })
-  return button
-}
-// Move a binding to another path of its site (a repository, a section, the
-// whole site) in one write; a binding already there is replaced only as shown.
-function editScope(text, binding, bindings) {
-  const from = binding.pathScope || '/'
-  const input = document.createElement('input'); input.value = from; input.setAttribute('aria-label', t('options_inspect_rescope'))
-  const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = t('options_inspect_rescope_hint', binding.origin)
-  const save = inspectButton(t('options_inspect_rescope_save'), () => {
-    const pathScope = input.value.trim().replace(/(.)\/+$/, '$1') || '/'
-    if (pathScope === from) return
-    const replaces = bindings.find(b => b.origin === binding.origin && (b.pathScope || '/') === pathScope)?.fingerprint ?? null
-    return inspectRequest('inspectProjectBind', { origin: binding.origin, pathScope, root: binding.root, replaces, movesFrom: from })
-  })
-  const cancel = document.createElement('button'); cancel.className = 'btn'; cancel.textContent = t('options_inspect_rescope_cancel')
-  cancel.addEventListener('click', () => renderBindings())
-  const editor = document.createElement('div'); editor.className = 'scope-editor'
-  editor.append(input, save, cancel, hint)
-  text.replaceChildren(text.firstChild, editor)
-  input.focus()
-}
-async function renderBindings() {
-  const hint = el('inspectBindingsHint'), list = el('inspectBindings')
-  if (!hasChrome) { hint.textContent = t('options_inspect_bindings_preview'); return }
-  try {
-    const { bindings, pendingClaims = [] } = await inspectRequest('inspectBindings')
-    list.replaceChildren()
-    hint.textContent = bindings.length || pendingClaims.length ? t('options_inspect_bindings_hint') : t('options_inspect_bindings_empty')
-    for (const claim of pendingClaims) {
-      const row = document.createElement('div'); row.className = 'row'
-      const text = document.createElement('div'); text.className = 'grow'
-      const name = document.createElement('div'); name.className = 'name'; name.textContent = t('options_inspect_claim_pending', claim.sessionLabel || claim.sessionId, scopeText(claim.origin, claim.pathScope))
-      const detail = document.createElement('div'); detail.className = 'hint'
-      detail.textContent = claim.affects?.length ? t('options_inspect_claim_replaces', claim.root, claim.affects.map(a => `${a.sessionLabel || a.sessionId} (${scopeText(a.origin, a.pathScope)})`).join(', ')) : claim.root
-      text.append(name, detail); row.append(text)
-      row.append(inspectButton(t('options_inspect_claim_replace'), () => inspectRequest('inspectClaimDecide', { claimId: claim.claimId, expectedAffects: claim.expectedAffects || [], accept: true })))
-      row.append(inspectButton(t('options_inspect_claim_keep'), () => inspectRequest('inspectClaimDecide', { claimId: claim.claimId, expectedAffects: claim.expectedAffects || [], accept: false })))
-      list.append(row)
-    }
-    for (const binding of bindings) {
-      const row = document.createElement('div'); row.className = 'row'
-      const text = document.createElement('div'); text.className = 'grow'
-      const name = document.createElement('div'); name.className = 'name'; name.textContent = scopeText(binding.origin, binding.pathScope)
-      const detail = document.createElement('div'); detail.className = 'hint'
-      const consents = Object.entries(binding.consents || {}).filter(([, v]) => v).map(([k]) => k === 'plugin' ? t('options_inspect_consent_dev') : t('options_inspect_consent_test'))
-      detail.textContent = [binding.root, binding.sessionId ? binding.sessionLabel : t('options_inspect_binding_project_only'), binding.source === 'linked' ? t('options_inspect_binding_linked') : '', consents.length ? t('options_inspect_binding_consented', consents.join(', ')) : ''].filter(Boolean).join(' · ')
-      text.append(name, detail); row.append(text)
-      for (const kind of ['plugin', 'testEnv']) {
-        if (!binding.consents?.[kind]) continue
-        row.append(inspectButton(kind === 'plugin' ? t('options_inspect_revoke_dev') : t('options_inspect_revoke_test'), () => inspectRequest('inspectConsent', { origin: binding.origin, ...(binding.pathScope ? { pathScope: binding.pathScope } : {}), kind, granted: false })))
-      }
-      const rescope = document.createElement('button'); rescope.className = 'btn'; rescope.textContent = t('options_inspect_rescope')
-      rescope.addEventListener('click', () => editScope(text, binding, bindings))
-      row.append(rescope)
-      row.append(inspectButton(t('options_inspect_unbind'), () => inspectRequest('inspectUnbind', { origin: binding.origin, ...(binding.pathScope ? { pathScope: binding.pathScope } : {}) })))
-      list.append(row)
-    }
-  } catch (error) {
-    hint.textContent = t('options_inspect_bindings_unavailable', error.message)
-  }
-}
-loadInspect()
-renderBindings()

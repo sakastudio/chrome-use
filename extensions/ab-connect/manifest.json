@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "chrome-use",
+  "name": "chrome-use fork (手動更新)",
   "version": "0.7.2",
+  "version_name": "0.7.2 fork",
   "description": "__MSG_ext_description__",
   "default_locale": "en",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6vQIyscGIPYPZdSpPwPL0+0gxUROyRgCpmvCSDoc8XUm4qm97VbKnD9Ijc1lV22lNWZtE78gaRjt6BeSfuMgnBymnhLKjN1gU6AI5QUU0mrJyeHdWKvrKQR5FmsM2A7Xr1ykE2SiiS8zNUS3Y/6O5l+Nva7wrVy6E4a2dkBVQkOsu+DV+nEZvhIyuDY5D5SPXqNwUTWTaglwj5mjvHz36xSwCWlPmrtJ+ED0AUyrb2z4GIOmvk4kqtBVrh/UD058klLo4CkYOnIybB5aV6WYuwarfPY4bF/dLggPem+ewLNTUNBuwrxj/A4nUv0LJTuRO8rR7f8WR9qnRCY0Ic5saQIDAQAB",
@@ -17,7 +18,6 @@
     "tabGroups",
     "nativeMessaging",
     "storage",
-    "sidePanel",
     "alarms",
     "idle",
     "webNavigation",
@@ -25,7 +25,6 @@
     "identity",
     "identity.email",
     "downloads",
-    "activeTab",
     "scripting"
   ],
   "optional_host_permissions": [
@@ -40,9 +39,6 @@
     "default_title": "__MSG_ext_action_title__",
     "default_popup": "popup.html"
   },
-  "side_panel": {
-    "default_path": "sidepanel.html"
-  },
   "storage": {
     "managed_schema": "managed-schema.json"
   },
@@ -50,39 +46,7 @@
     "page": "options.html",
     "open_in_tab": true
   },
-  "commands": {
-    "inspect-element": {
-      "suggested_key": {
-        "default": "Alt+Shift+C",
-        "mac": "Alt+Shift+C"
-      },
-      "description": "__MSG_ext_command_inspect_element__"
-    },
-    "toggle-side-panel": {
-      "suggested_key": {
-        "default": "Alt+Shift+K",
-        "mac": "Alt+Shift+K"
-      },
-      "description": "__MSG_ext_command_toggle_panel__"
-    }
-  },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "inspect-frame.html",
-        "inspect-frame.js",
-        "inspect-frame.css",
-        "theme.css",
-        "inspect-frame-logic.js",
-        "inspect-format.js",
-        "i18n.js",
-        "inspect-replies.js",
-        "markdown.js"
-      ],
-      "matches": [
-        "<all_urls>"
-      ],
-      "use_dynamic_url": true
-    }
-  ]
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  }
 }

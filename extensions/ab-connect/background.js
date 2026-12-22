@@ -1,4 +1,3 @@
-import { createConversationWindows } from './conversation-window.js';
 // chrome-use connect — MV3 service worker.
 //
 // Bridges the user's real Chrome tabs to the local chrome-use daemon over a
@@ -18,14 +17,9 @@ import { createConversationWindows } from './conversation-window.js';
 // native messaging.
 
 import { getRelayHealth, observeDebuggerCommand } from './relay-health.js';
-import { ScheduleNotifications } from './schedule-notifications.js';
-import { TurnNotifications, openFromNotification } from './turn-notifications.js';
-import { runPanelCommand } from './panel-command.js';
-import { AgentPanelBridge, isAgentPanelSender, pageOperationAllowed } from './agent-panel-bridge.js';
-import { InspectController } from './inspect-controller.js';
-import { TeachController } from './teach-controller.js';
-import { configureAgentPanel } from './sidepanel-entry.js';
-import { cliSwitchPending, compareVersions } from './version-notice.js';
+import { isAgentPanelSender } from './agent-panel-bridge.js';
+import { disabledPanelBridge, forkRefusal } from './fork-policy.js';
+import { cliSwitchPending } from './version-notice.js';
 import { t } from './i18n.js';
 import { STEALTH_DEFAULT, cursorAllowed, stealthBlockReason } from './stealth-mode.js';
 import { createCursorOverlay } from './cursor-overlay.js';
@@ -95,7 +89,6 @@ import {
 } from './idle-detach.js';
 import { oversizeReplyError } from './host-message-size.js';
 import {
-  shouldCheckForUpdate,
   updateApplyPlan,
   keepsOwnershipAcrossUpdate,
   UPDATE_HANDOFF_KEY,
@@ -105,7 +98,6 @@ import { executeCall, policySummary, POLICY_VERSION } from './api-passthrough.js
 import { createSitePermissions } from './site-permissions.js';
 import { createUserTabOrganizer, USER_TAB_GROUPS_VERSION, USER_TAB_GROUPS_JOIN, USER_TAB_GROUPS_RENAME } from './user-tab-organizer.js';
 import { createTabGrants, LENT_TAB_CLOSE } from './tab-grant.js';
-import { bindingsFrom, openTabPanel, panelTabKey, PANEL_TAB_PREFIX, tabForConversation } from './panel-tabs.js';
 import { FrontTabGuard } from './front-tab-guard.js';
 import {
   followReplacement,
@@ -137,30 +129,7 @@ async function getUserTabOrganizer() {
   });
   return userTabOrganizer;
 }
-// The Web Store package strips `key`. This hook exists only in unpacked/signed development builds
-// so acceptance can exercise the exact background integration against an isolated Chrome profile.
-if (chrome.runtime.getManifest().key) {
-  globalThis.__chromeUseAcceptance = {
-    organizeUserTabs: async params => (await getUserTabOrganizer()).organize(params),
-    undoOrganizeUserTabs: async params => (await getUserTabOrganizer()).undo(params),
-    // Inspect & Ask acceptance: start a picker as the shortcut would (the
-    // acceptance build adds host permissions in place of the activeTab grant).
-    startInspect: async tabId => globalThis.__chromeUseInspect.start(await chrome.tabs.get(tabId)),
-    inspectCapture: async tabId => {
-      const instance = globalThis.__chromeUseInspect.registry.get(tabId);
-      if (!instance) throw new Error('no instance');
-      await globalThis.__chromeUseInspect.queueCapture(instance);
-      return { images: instance.images.size };
-    },
-    inspectState: tabId => {
-      const instance = globalThis.__chromeUseInspect.registry.get(tabId);
-      return { hostReady: globalThis.__chromeUseInspect.hostReady(), resolveReady: globalThis.__chromeUseInspect.resolveReady(), instance: instance && { origin: instance.origin, frameId: instance.frameId, annotations: instance.annotations.length, images: instance.images.size, generation: instance.generation, tabTarget: instance.tabTarget || null } };
-    },
-  };
-}
 const HOST_NAME = 'com.agent_browser.connect';
-let agentPanelEntry = { ready: false, error: 'Side panel entry is being configured.' };
-void configureAgentPanel(chrome).then(result => { agentPanelEntry = result; });
 const nativeFocusContexts = new Map();
 const nativeFocusBridge = new NativeFocusBridge({
   send(message) {
@@ -168,158 +137,8 @@ const nativeFocusBridge = new NativeFocusBridge({
     port.postMessage(message);
   },
 });
-const agentPanelBridge = new AgentPanelBridge({
-  send(message) {
-    if (!port) throw new Error('Native host is not connected');
-    port.postMessage(message);
-  },
-});
-// Inspect & Ask: picker, input frame and delivery. Started only from the
-// keyboard command or the popup button; see inspect-controller.js.
-const inspectController = new InspectController({
-  chrome,
-  request: (operation, params) => agentPanelBridge.request(operation, params),
-  hostReady: () => { const state = hostConnection.snapshot(); return !!port && state.connected && state.agentPanel?.inspect === true; },
-  resolveReady: () => hostConnection.snapshot().agentPanel?.inspectResolve === true,
-  repliesReady: () => hostConnection.snapshot().agentPanel?.inspectReplies >= 1,
-});
-inspectController.install();
-// The side panel's Record button (teach by demonstration); see
-// teach-controller.js. Records only while the user has it on.
-const teachController = new TeachController({ chrome });
-teachController.install();
-if (chrome.runtime.getManifest().key) globalThis.__chromeUseInspect = inspectController;
-const scheduleNotifications = new ScheduleNotifications({ storage: chrome.storage.local, notifications: chrome.notifications });
-function pollScheduleNotifications() {
-  const state = hostConnection.snapshot();
-  if (!state.connected || !state.agentPanel?.schedules || state.agentPanel.mode !== 'full') return;
-  void scheduleNotifications.poll(() => agentPanelBridge.request('scheduleList')).catch(error => console.warn('Schedule notification check failed:', String(error.message || error)));
-}
-// Finished panel turns. Open side panels report the conversation they show
-// (port `ab-panel-presence`), so a turn the user is watching does not notify.
-/** port -> { windowId, conversationId, visible } */
-const panelPresence = new Map();
-let turnBadge = '';
-let lastFocusedWindowId = null;
-let pendingPanelSelect = null;
-const turnNotifications = new TurnNotifications({
-  storage: chrome.storage.local,
-  notifications: chrome.notifications,
-  badge(text) {
-    turnBadge = text;
-    try {
-      chrome.action.setBadgeText({ text });
-      chrome.action.setBadgeBackgroundColor({ color: '#2563eb' });
-      // A per-tab badge hides the global one; attached tabs show the count too.
-      for (const tabId of tabs.keys()) setBadge(tabId, port ? 'on' : 'connecting');
-    } catch {}
-  },
-});
-// One panel per tab: which conversation each tab's panel shows, mirrored
-// from storage.session so a notification click can open the right panel
-// while its gesture lasts, and the active tab of each window.
-const panelTabs = new Map();
-const activeTabs = new Map();
-void chrome.storage.session.get(null).then(all => { for (const [tabId, id] of bindingsFrom(all)) if (!panelTabs.has(tabId)) panelTabs.set(tabId, id); }).catch(() => {});
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'session') return;
-  for (const [key, change] of Object.entries(changes)) {
-    if (!key.startsWith(PANEL_TAB_PREFIX)) continue;
-    const tabId = Number(key.slice(PANEL_TAB_PREFIX.length));
-    if (typeof change.newValue === 'string' && change.newValue) panelTabs.set(tabId, change.newValue); else panelTabs.delete(tabId);
-    if (typeof change.newValue === 'string' && change.newValue) void chrome.tabs.get(tabId).then(tab => conversationWindows.binding(change.newValue, tab)).catch(() => {});
-  }
-});
-void chrome.tabs.query({ active: true }).then(list => { for (const tab of list) if (!activeTabs.has(tab.windowId)) activeTabs.set(tab.windowId, tab.id); }).catch(() => {});
-chrome.tabs.onActivated.addListener(({ tabId, windowId }) => activeTabs.set(windowId, tabId));
-// The toolbar button opens the panel of the tab it was clicked on.
-chrome.action.onClicked.addListener(tab => {
-  if (!Number.isInteger(tab?.id)) return;
-  void openTabPanel(tab.id, { sidePanel: chrome.sidePanel }).catch(error => console.warn('Open the side panel:', String(error?.message || error)));
-});
-// Alt+Shift+K: the same panel from the keyboard; an open one takes focus.
-chrome.commands?.onCommand.addListener((command, tab) => {
-  // One panel per tab once the entry is configured; otherwise the window's panel, as notifications do.
-  runPanelCommand(command, tab, { panels: panelPresence, open: tabId => agentPanelEntry.ready ? openTabPanel(tabId, { sidePanel: chrome.sidePanel }) : chrome.sidePanel.open({ windowId: tab.windowId }) });
-});
-// A closed tab's panel goes with it; its conversation stays in the history.
-function forgetTabPanel(tabId) {
-  panelTabs.delete(tabId);
-  void chrome.storage.session.remove(panelTabKey(tabId)).catch(() => {});
-}
-const conversationWindows = createConversationWindows({
-  tabs: chrome.tabs, windows: chrome.windows, storage: chrome.storage,
-  boundTab: async id => {
-    await tabGrants.load();
-    return tabGrants.forConversation(id)?.tabId ?? tabForConversation(bindingsFrom(await chrome.storage.session.get(null)), id);
-  },
-  beforeActivate: tabId => userTouched.agentActivating(tabId),
-});
-chrome.tabs.onUpdated.addListener((id, change, tab) => {
-  if (change.url || change.status === 'complete') void conversationWindows.updated(tab).catch(() => {});
-});
-chrome.tabs.onReplaced.addListener((addedId, removedId) => {
-  void chrome.tabs.get(addedId).then(tab => conversationWindows.replaced(removedId, tab)).catch(() => {});
-});
-const notificationPanels = {
-  tabFor: conversationId => tabForConversation(panelTabs, conversationId),
-  activeTab: windowId => activeTabs.get(windowId) ?? null,
-  bind: (tabId, conversationId) => { panelTabs.set(tabId, conversationId); void chrome.storage.session.set({ [panelTabKey(tabId)]: conversationId }).catch(() => {}); },
-  open: tabId => openTabPanel(tabId, { sidePanel: chrome.sidePanel }),
-  // Return the activated Tab so notification focus follows its current window.
-  show: tabId => chrome.tabs.update(tabId, { active: true }),
-};
-async function panelShowing(conversationId) {
-  for (const presence of panelPresence.values()) {
-    if (presence.conversationId !== conversationId || !presence.visible) continue;
-    // A tab's panel is in view only while its tab is the active one.
-    if (Number.isInteger(presence.tabId) && activeTabs.get(presence.windowId) !== presence.tabId) continue;
-    try { if ((await chrome.windows.get(presence.windowId)).focused) return true; } catch {}
-  }
-  return false;
-}
-async function turnNotifyEnabled() {
-  try { return (await chrome.storage.sync.get({ ab_turn_notify: true })).ab_turn_notify !== false; } catch { return true; }
-}
-function pollTurnNotifications() {
-  const state = hostConnection.snapshot();
-  if (!port || !state.connected || !state.agentPanel) return;
-  void turnNotifyEnabled().then(enabled => turnNotifications.poll(() => agentPanelBridge.request('conversationList'), { enabled, showing: panelShowing }))
-    .catch(error => console.warn('Turn notification check failed:', String(error.message || error)));
-  // Agent replies to Inspect & Ask batches, from hosts that keep them.
-  if (state.agentPanel.inspectReplies >= 1) {
-    void turnNotifyEnabled().then(enabled => turnNotifications.pollReplies(() => agentPanelBridge.request('inspectReplies'), { enabled }))
-      .catch(error => console.warn('Inspect reply check failed:', String(error.message || error)));
-  }
-}
-chrome.runtime.onConnect.addListener(panelPort => {
-  if (panelPort.name !== 'ab-panel-presence' || !isAgentPanelSender(panelPort.sender, chrome.runtime)) return;
-  panelPresence.set(panelPort, {});
-  panelPort.onDisconnect.addListener(() => panelPresence.delete(panelPort));
-  panelPort.onMessage.addListener(message => {
-    if (message?.type !== 'presence' || !Number.isInteger(message.windowId)) return;
-    const presence = { windowId: message.windowId, tabId: Number.isInteger(message.tabId) ? message.tabId : null, conversationId: typeof message.conversationId === 'string' ? message.conversationId : '', visible: message.visible === true };
-    panelPresence.set(panelPort, presence);
-    // A panel opened from a notification may start before the stored selection lands.
-    if (pendingPanelSelect && pendingPanelSelect.windowId === presence.windowId && Date.now() - pendingPanelSelect.at < 30000) {
-      if (pendingPanelSelect.conversationId !== presence.conversationId) panelPort.postMessage({ type: 'select', conversationId: pendingPanelSelect.conversationId });
-      pendingPanelSelect = null;
-    }
-    if (presence.visible && presence.conversationId) void turnNotifications.seen(presence.conversationId).catch(() => {});
-    if (message.repliesShown === true) void turnNotifications.repliesSeen().catch(() => {});
-  });
-});
-try {
-  void chrome.windows.getLastFocused().then(window => { lastFocusedWindowId ??= window?.id ?? null; }).catch(() => {});
-  chrome.windows.onFocusChanged.addListener(windowId => {
-    if (windowId === chrome.windows.WINDOW_ID_NONE) return;
-    lastFocusedWindowId = windowId;
-    // Coming back to a window whose panel shows a finished turn is seeing it.
-    for (const presence of panelPresence.values()) {
-      if (presence.windowId === windowId && presence.visible && presence.conversationId) void turnNotifications.seen(presence.conversationId).catch(() => {});
-    }
-  });
-} catch {}
+// fork: サイドパネル（エージェント起動）を止めた。host へは何も送らない。
+const agentPanelBridge = disabledPanelBridge();
 // Per-site permissions (#781): approved sites, history, pending requests and
 // the managed policy. The daemon decides; this keeps the person's answers.
 const sitePermissions = createSitePermissions({ storage: chrome.storage, notifications: chrome.notifications, t });
@@ -368,7 +187,6 @@ chrome.notifications.onClicked.addListener(id => {
       .catch(() => {});
     return;
   }
-  openFromNotification(id, { windowId: lastFocusedWindowId, chrome, panels: panelPresence, pending: selection => { pendingPanelSelect = selection; }, tabs: agentPanelEntry.ready ? notificationPanels : null });
 });
 try {
   chrome.notifications.onButtonClicked.addListener((id, index) => {
@@ -954,8 +772,8 @@ function postToHost(msg, method) {
 function setBadge(tabId, kind) {
   // A lent tab shows that, whatever else is true of it.
   if (tabGrants.get(tabId)) { showGrantIndicator(tabId); return; }
-  const map = { on: turnBadge, connecting: '…', error: '!' };
-  const colors = { on: turnBadge ? '#2563eb' : '#16a34a', connecting: '#d97706', error: '#b91c1c' };
+  const map = { on: '', connecting: '…', error: '!' };
+  const colors = { on: '#16a34a', connecting: '#d97706', error: '#b91c1c' };
   try {
     chrome.action.setBadgeText({ tabId, text: map[kind] ?? '' });
     if (colors[kind]) chrome.action.setBadgeBackgroundColor({ tabId, color: colors[kind] });
@@ -997,60 +815,6 @@ async function tellServiceGrant(conversationId, grant) {
   } catch (error) {
     return { error: String(error?.message || error) };
   }
-}
-
-// Take a lent tab back at once: refuse it from now on, let go of the
-// debugger (no relay command can re-attach a refused tab), clear its
-// indicator, then tell the service.
-async function takeBackTab(tabId, { tellService = true } = {}) {
-  const grant = await tabGrants.revoke(tabId);
-  releasedTabs.add(tabId);
-  setTimeout(() => releasedTabs.delete(tabId), 10_000);
-  if (tabs.has(tabId)) detachTab(tabId, true);
-  await chrome.debugger.detach({ tabId }).catch(() => {});
-  showGrantIndicator(tabId);
-  publishTabGrants();
-  const service = grant && tellService ? await tellServiceGrant(grant.conversationId, null) : null;
-  return { grant, service };
-}
-
-async function lendTab({ tabId, conversationId, conversationTitle }) {
-  const tab = await chrome.tabs.get(tabId).catch(() => null);
-  if (!tab) throw Object.assign(new Error('The tab is closed'), { reason: 'closed' });
-  await loadOwnedTabs();
-  await loadAgentPopups();
-  if (ownedTabs.has(tabId) || agentPopups.has(tabId)) throw Object.assign(new Error('This tab is already the agent\'s'), { reason: 'agentTab' });
-  const { grant, replaced, before } = await tabGrants.grant(tab, { conversationId, conversationTitle });
-  showGrantIndicator(tabId);
-  if (replaced) showGrantIndicator(replaced.tabId);
-  publishTabGrants();
-  const service = await tellServiceGrant(conversationId, grant);
-  // A service that cannot hold the grant would run turns without it. Undo it
-  // exactly: a tab taken back before stays refused, an earlier tab stays lent.
-  if (service?.granted !== true) {
-    await tabGrants.rollback(tabId, { before, replaced });
-    showGrantIndicator(tabId);
-    if (replaced) showGrantIndicator(replaced.tabId);
-    publishTabGrants();
-    throw Object.assign(new Error(service?.error || t('bg_grant_service_unavailable')), { reason: 'service' });
-  }
-  if (replaced) await takeBackTab(replaced.tabId, { tellService: false });
-  return { grant, service };
-}
-
-async function handleTabGrantMessage(msg) {
-  await tabGrants.load();
-  if (msg.action === 'list') return { grants: tabGrants.list() };
-  if (msg.action === 'grant') {
-    if (!Number.isInteger(msg.tabId) || typeof msg.conversationId !== 'string' || !msg.conversationId) throw new Error('A tab and a conversation are required');
-    return lendTab({ tabId: msg.tabId, conversationId: msg.conversationId, conversationTitle: typeof msg.conversationTitle === 'string' ? msg.conversationTitle : '' });
-  }
-  if (msg.action === 'revoke') {
-    const tabId = Number.isInteger(msg.tabId) ? msg.tabId : tabGrants.forConversation(String(msg.conversationId || ''))?.tabId;
-    if (!Number.isInteger(tabId)) return { grant: null, service: null };
-    return takeBackTab(tabId);
-  }
-  throw new Error('Unknown tab grant action');
 }
 
 // ---- settings + UX (cursor overlay, connection notifications) -------------
@@ -1157,20 +921,9 @@ function publishHostStatus() {
 
 // ---- keeping the CLI and this extension current ---------------------------
 //
-// The host reports its version record in every pong (`cli`, see
-// version-notice.js). The popup and side panel show it; their "Update CLI"
-// button lands here as `ab-cli-upgrade`, which asks the host to upgrade itself
-// in the background. Once the installed binary is newer than the running host
-// (`cli.onDisk`), the worker reconnects so Chrome starts the new one — but only
-// when the relay is idle by the same rule as this extension's own update, so a
-// running task is never cut.
+// fork: 更新の確認・案内・開始はしない。手で入れ替えた CLI が動作中の host より
+// 新しいとき（`cli.onDisk`）に、relay が空いてから host をつなぎ直すだけ。
 
-// A button-started upgrade: { state: 'running'|'failed', error?, command?, at }.
-let cliUpgrade = null;
-// Fast pings while an upgrade runs, so the pong's `onDisk` arrives promptly.
-const CLI_UPGRADE_PING_MS = 3000;
-const CLI_UPGRADE_TIMEOUT_MS = 5 * 60 * 1000;
-let cliUpgradeTimer = null;
 // The on-disk version the worker last reconnected for. A host that still
 // reports an older version afterwards (the install went to another path) is
 // not reconnected again for the same version.
@@ -1188,74 +941,9 @@ function hostStatusForUi() {
 function versionState() {
   let update = null;
   try {
-    update = { ...updateStateSnapshot(), canApplyNow: updatePending && !applyingUpdate && currentUpdatePlan().apply };
+    update = updateStateSnapshot();
   } catch {} // Before the update state is initialised at startup.
-  return { cliUpgrade, update, extensionVersion: chrome.runtime.getManifest().version };
-}
-
-function stopCliUpgradePings() {
-  if (cliUpgradeTimer) clearTimeout(cliUpgradeTimer);
-  cliUpgradeTimer = null;
-}
-
-function pingWhileCliUpgrades() {
-  stopCliUpgradePings();
-  if (cliUpgrade?.state !== 'running') return;
-  if (Date.now() - cliUpgrade.at > CLI_UPGRADE_TIMEOUT_MS) {
-    cliUpgrade = { state: 'failed', error: t('bg_cli_upgrade_timeout'), at: Date.now() };
-    publishHostStatus();
-    return;
-  }
-  cliUpgradeTimer = setTimeout(() => {
-    cliUpgradeTimer = null;
-    postToHost({ method: 'ping' });
-    pingWhileCliUpgrades();
-  }, CLI_UPGRADE_PING_MS);
-}
-
-function startCliUpgrade() {
-  const cli = hostConnection.snapshot().cli;
-  if (!port || !cli) throw new Error(t('bg_cli_upgrade_no_host'));
-  if (cliUpgrade?.state === 'running') return;
-  cliUpgrade = { state: 'running', at: Date.now() };
-  postToHost({ method: 'upgradeCli' });
-  pingWhileCliUpgrades();
-  publishHostStatus();
-}
-
-function onUpgradeCliResult(params) {
-  if (cliUpgrade?.state !== 'running') return;
-  if (params?.started === true) return; // the pong's onDisk reports the outcome
-  cliUpgrade = {
-    state: 'failed',
-    error: typeof params?.error === 'string' ? params.error.slice(0, 300) : '',
-    ...(typeof params?.command === 'string' && params.command ? { command: params.command.slice(0, 300) } : {}),
-    at: Date.now(),
-  };
-  stopCliUpgradePings();
-  publishHostStatus();
-}
-
-// After each pong: settle a running upgrade, and hand over to a newer binary.
-function afterCliStatus() {
-  const cli = hostConnection.snapshot().cli;
-  if (!cli) {
-    switchToNewCliWhenIdle();
-    return;
-  }
-  if (cliUpgrade && cli.latest && compareVersions(cli.version, cli.latest) !== -1 && !cliSwitchPending(cli)) {
-    // The running host is current: whatever was started has landed.
-    cliUpgrade = null;
-    stopCliUpgradePings();
-    publishHostStatus();
-  } else if (cliUpgrade?.state === 'running' && cliSwitchPending(cli)) {
-    cliUpgrade = null; // installed; the switch notice takes over
-    stopCliUpgradePings();
-    publishHostStatus();
-  } else if (cliUpgrade?.state === 'running' && cli.lastAutoUpgrade && !cli.lastAutoUpgrade.ok && cli.lastAutoUpgrade.at >= cliUpgrade.at) {
-    onUpgradeCliResult({ started: false, error: cli.lastAutoUpgrade.error || '' });
-  }
-  switchToNewCliWhenIdle();
+  return { update, extensionVersion: chrome.runtime.getManifest().version };
 }
 
 function switchToNewCliWhenIdle() {
@@ -1301,8 +989,6 @@ function connectHost() {
       hostReconnect.confirmed();
       notifyConnChange(true);
       publishHostStatus();
-      pollScheduleNotifications();
-      pollTurnNotifications();
     }
     void whenReady(() => {
       if (port === connectedPort) return onHostMessage(msg);
@@ -1345,9 +1031,6 @@ function connectHost() {
           'batchCommands',
           'attachTabById',
           'releaseTab',
-          // `cliUpdate` (0.5.72): shows the CLI's version notices and sends
-          // `upgradeCli` from the popup / side panel button.
-          'cliUpdate',
           // `sitePolicy` (#781): `ABExt.sitePolicy` and `ABExt.siteApproval`,
           // per-site permissions and the managed policy.
           'sitePolicy',
@@ -1390,11 +1073,7 @@ async function onHostMessage(msg) {
   scheduleKeepalivePing();
   // Optional keepalive; a newer host's pong also carries its version record.
   if (msg.method === 'pong') {
-    afterCliStatus();
-    return;
-  }
-  if (msg.method === 'upgradeCliResult') {
-    onUpgradeCliResult(msg.params);
+    switchToNewCliWhenIdle();
     return;
   }
   if (msg.method === 'ping') {
@@ -1430,7 +1109,6 @@ async function onHostMessage(msg) {
       if (counts) {
         hostCommandsInFlight = Math.max(0, hostCommandsInFlight - 1);
         lastHostCommandAt = Date.now();
-        if (updatePending) scheduleUpdateApply();
       }
     }
   }
@@ -2247,7 +1925,7 @@ async function handleForwardCdpCommand(msg) {
       unresolvedOperations: relayUnresolvedOperations(),
       // Whether a downloaded update waits, and how many attached tabs would
       // hold it back now (#519: records of closed tabs never do).
-      updatePending,
+      updatePending: false,
       updateBlockedBy: attachedTargetsFrom(tabs.entries()).filter((t) => t.attached).length,
       // 0.5.35 (#524): attached tabs no longer hold an update back for good;
       // it waits for a quiet relay. What it waits for, and how long.
@@ -2332,7 +2010,6 @@ async function handleForwardCdpCommand(msg) {
     const group = typeof params?.agentGroup === 'string' ? params.agentGroup.trim() : '';
     if (group) creatingTabGroups.set(tab.id, group);
     try {
-      void conversationWindows.observe(agentSession, tab.id).catch(() => {});
       await markOwned(tab.id); // agent-created, ours to attach after worker restart
       await muteOperation;
       if (group) {
@@ -2534,7 +2211,6 @@ async function dispatchToTab(tabId, method, params, childSid, agentSession = '')
   guardTab(tabId, agentSession);
   if (isAttachmentCleanup(method, params) && tabs.get(tabId)?.attached !== true)
     throw new Error('background cleanup requires the existing attachment; it was not reattached');
-  void conversationWindows.observe(agentSession, tabId).catch(() => {});
   // Re-enabling Runtime can leave a stale state; bounce it (matches upstream).
   if (method === 'Runtime.enable') {
     try {
@@ -3271,7 +2947,6 @@ chrome.tabs.onRemoved.addListener(
       }
       unmarkOwned(tabId);
       forgetTab(tabId);
-      forgetTabPanel(tabId);
       void tabGrants.removed(tabId).then(grant => {
         if (!grant) return;
         publishTabGrants();
@@ -3357,23 +3032,8 @@ function ungroupRestoredGroupsAfterStartup() {
 
 // ---- self-update ----------------------------------------------------------
 //
-// Users who never open chrome://extensions can sit on an old build for a long
-// time, because Chrome checks the store on its own slow schedule and only while
-// the browser runs. Ask it to look now, and apply a downloaded update once
-// nothing is being driven. `requestUpdateCheck` needs no permission.
-//
-// "Nothing is being driven" used to mean "no tab attached", but a tab the agent
-// drove stays attached (idle-detach defaults to off) and the keepalive keeps
-// this worker alive while paired, so one long-lived session held every update
-// back for good (#524). Now: no command in flight, and the relay quiet for
-// UPDATE_IDLE_GRACE_MS. Then the attached tabs are released and the worker
-// reloads; the tabs it created keep their ownership (a handoff record read by
-// onInstalled), are re-announced without attaching, and the CLI re-attaches
-// on its next command. Nothing is activated or focused, and a user's own tab
-// the agent held is only released, never touched.
-let lastUpdateCheckAt = 0;
-// The last chrome.runtime.requestUpdateCheck: {at, status, version?, error?}.
-let lastUpdateCheck = null;
+// fork: 拡張はストアへ更新を問い合わせず、自分で再読み込みもしない。更新は
+// scripts/fork/export-extension.mjs で書き出し、chrome://extensions で再読み込みする。
 // When the running version was installed or updated to (0.5.35+ records it).
 const INSTALL_RECORD_KEY = 'ab_installed';
 let installRecord = null;
@@ -3387,14 +3047,6 @@ try {
     })
     .catch(() => {});
 } catch {}
-let updatePending = false;
-let updateVersion = null;
-let updatePendingSince = 0;
-let applyingUpdate = false;
-let updateApplyTimer = null;
-// After a failed handoff write, wait this long before trying again.
-const UPDATE_HANDOFF_RETRY_MS = 30 * 1000;
-let updateRetryAfter = 0;
 // Host commands being handled now, and when the last one started or ended.
 // The worker's start counts as activity: tabs re-announced at startup belong
 // to a session that may be about to continue.
@@ -3414,117 +3066,22 @@ function currentUpdatePlan() {
 function updateStateSnapshot() {
   const plan = currentUpdatePlan();
   return {
-    pending: updatePending,
-    version: updateVersion,
-    pendingForMs: updatePending && updatePendingSince ? Date.now() - updatePendingSince : null,
+    pending: false,
+    version: null,
+    pendingForMs: null,
     appliesAfterIdleMs: plan.graceMs,
-    reason: updatePending ? (applyingUpdate ? 'applying' : plan.reason) : null,
+    reason: null,
     commandsInFlight: plan.commandsInFlight,
     attachedTabs: plan.attachedTabs,
     idleForMs: plan.idleForMs,
-    appliesInMs: updatePending ? plan.appliesInMs : null,
-    lastCheck: lastUpdateCheck && {
-      ...lastUpdateCheck,
-      ageMs: Date.now() - lastUpdateCheck.at,
-    },
+    appliesInMs: null,
+    lastCheck: null,
     installed: installRecord && {
       ...installRecord,
       ageMs: Date.now() - installRecord.at,
     },
   };
 }
-
-function markUpdatePending(version) {
-  if (!updatePending) updatePendingSince = Date.now();
-  updatePending = true;
-  if (typeof version === 'string' && version) updateVersion = version;
-  publishHostStatus();
-  void applyUpdateWhenIdle();
-}
-
-// Re-check exactly when the quiet period would end (the keepalive alarm is a
-// coarse backstop). Re-armed after every command, so it tracks the latest.
-function scheduleUpdateApply() {
-  if (!updatePending) return;
-  const plan = currentUpdatePlan();
-  if (updateApplyTimer) clearTimeout(updateApplyTimer);
-  updateApplyTimer = null;
-  if (plan.apply) {
-    void applyUpdateWhenIdle();
-    return;
-  }
-  if (plan.appliesInMs == null) return; // a command is running; its end re-arms
-  updateApplyTimer = setTimeout(() => {
-    updateApplyTimer = null;
-    void applyUpdateWhenIdle();
-  }, plan.appliesInMs + 250);
-}
-
-async function applyUpdateWhenIdle() {
-  if (!updatePending || applyingUpdate) return;
-  // A failed handoff write is retried by the keepalive alarm, not in a loop.
-  if (Date.now() < updateRetryAfter) return;
-  // Records of closed tabs are not "being driven": prune them first so they
-  // never hold the update back (#519).
-  await pruneDeadTabRecords();
-  if (!updatePending || applyingUpdate) return;
-  if (!currentUpdatePlan().apply) {
-    scheduleUpdateApply();
-    return;
-  }
-  applyingUpdate = true;
-  try {
-    // Leave a note for the worker that starts after the reload: this update
-    // was applied on purpose, so the tabs this extension created stay owned.
-    // Without the note the next worker would forget them and the session
-    // could not continue, so no note, no reload: try again later.
-    try {
-      await withRelayTimeout(
-        chrome.storage.local.set({
-          [UPDATE_HANDOFF_KEY]: {
-            at: Date.now(),
-            from: chrome.runtime.getManifest().version,
-            to: updateVersion,
-          },
-        }),
-        'chrome.storage.local.set'
-      );
-    } catch {
-      updateRetryAfter = Date.now() + UPDATE_HANDOFF_RETRY_MS;
-      return;
-    }
-    // A command may have arrived while the note was written.
-    if (!currentUpdatePlan().apply) return;
-    // Release every attached tab (idle agent tabs; a user tab a session
-    // forced is released, not closed). The relay records stay, so nothing
-    // tells the host the tabs are gone; the reload drops the port and the
-    // daemon reconnects to the new worker, which re-announces its own tabs.
-    const releases = [];
-    for (const [tabId, entry] of tabs.entries()) {
-      if (!entry || entry.attached === false) continue;
-      entry.attached = false;
-      for (const [sid, tid] of childSessionToTab.entries())
-        if (tid === tabId) childSessionToTab.delete(sid);
-      releases.push(chrome.debugger.detach({ tabId }).catch(() => {}));
-    }
-    await Promise.race([Promise.allSettled(releases), new Promise((r) => setTimeout(r, 2000))]);
-    // Last check, in the same task as the reload: nothing can arrive between.
-    // A command that came in during the releases re-attached its tab (and
-    // reset the quiet period), so the update waits for the next one.
-    if (!updatePending || !currentUpdatePlan().apply) return;
-    updatePending = false;
-    chrome.runtime.reload();
-  } catch {
-  } finally {
-    applyingUpdate = false;
-    if (updatePending) scheduleUpdateApply();
-  }
-}
-
-// Test hook for the live check (#524): there is no way to make Chrome fire
-// onUpdateAvailable on demand. Reachable only from this extension's own
-// worker (e.g. DevTools / the debugging protocol on a test browser).
-globalThis.__abConnectSimulateUpdateAvailable = (version) => markUpdatePending(version || null);
 
 // Drop every entry whose tab Chrome confirms gone, here and at the host.
 async function pruneDeadTabRecords() {
@@ -3537,38 +3094,6 @@ async function pruneDeadTabRecords() {
     },
     unmarkOwned,
   });
-}
-
-chrome.runtime.onUpdateAvailable.addListener((details) => {
-  markUpdatePending(details?.version);
-});
-
-function maybeCheckForUpdate() {
-  const now = Date.now();
-  if (!shouldCheckForUpdate(lastUpdateCheckAt, now)) return;
-  lastUpdateCheckAt = now;
-  // Remembered for `ABExt.state` (`update.lastCheck`), so `status`/`doctor`
-  // can tell "Chrome never found an update" from "one waits" (#524).
-  const record = (fields) => {
-    lastUpdateCheck = { at: now, ...fields };
-  };
-  try {
-    // Unpacked/dev installs have no update url: this rejects or reports
-    // `throttled`. A downloaded update that waits is reported again as
-    // `update_available`, so a missed onUpdateAvailable is caught here too.
-    const p = chrome.runtime.requestUpdateCheck?.();
-    if (p && typeof p.then === 'function') {
-      record({ status: 'checking' });
-      p.then((r) => {
-        record({ status: r?.status ?? null, version: r?.version ?? null });
-        if (r?.status === 'update_available') markUpdatePending(r?.version);
-      }).catch((e) => record({ status: 'error', error: String(e?.message || e).slice(0, 200) }));
-    } else {
-      record({ status: 'unavailable' });
-    }
-  } catch (e) {
-    record({ status: 'error', error: String(e?.message || e).slice(0, 200) });
-  }
 }
 
 // Wake-from-sleep / return-from-idle fast reconnect. After the machine sleeps (or
@@ -3593,6 +3118,11 @@ try {
 // Popup status page asks for the live pairing state. Attempt a (re)connect on
 // demand so opening the popup also nudges the link awake, then report.
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  const refusal = forkRefusal(msg?.type);
+  if (refusal) {
+    sendResponse({ success: false, error: refusal });
+    return false;
+  }
   // The side panel and the options page answer site approvals and edit the
   // approved-sites list; nothing else may (#781).
   if (msg?.type === 'ab-site-permission') {
@@ -3605,111 +3135,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       error => sendResponse({ success: false, error: String(error?.message || error) }),
     );
     return true;
-  }
-  if (msg?.type === 'teach:event') {
-    sendResponse({ ok: teachController.onEvent(msg, _sender) });
-    return false;
-  }
-  // The side panel's Record button: start or stop recording its own tab.
-  if (msg?.type === 'ab-teach-start' || msg?.type === 'ab-teach-stop' || msg?.type === 'ab-teach-status') {
-    if (!isAgentPanelSender(_sender, chrome.runtime) || !Number.isInteger(msg.tabId)) {
-      sendResponse({ success: false, error: 'Recording starts from the extension panel' });
-      return false;
-    }
-    const run = msg.type === 'ab-teach-start' ? teachController.start(msg.tabId)
-      : msg.type === 'ab-teach-stop' ? teachController.stop(msg.tabId)
-      : Promise.resolve({ recording: teachController.isRecording(msg.tabId) });
-    run.then(
-      result => sendResponse({ success: true, ...result }),
-      error => sendResponse({ success: false, error: String(error.message || error) }),
-    );
-    return true;
-  }
-  if (typeof msg?.type === 'string' && msg.type.startsWith('inspect:')) {
-    return inspectController.onPickerMessage(msg, _sender, sendResponse);
-  }
-  if (msg?.type === 'ab-inspect-start') {
-    if (_sender?.id !== chrome.runtime.id || _sender.tab || _sender.url !== chrome.runtime.getURL('popup.html')) {
-      sendResponse({ success: false, error: 'Inspect & Ask starts from the popup or the keyboard shortcut' });
-      return false;
-    }
-    inspectController.start(null).then(
-      () => sendResponse({ success: true }),
-      error => sendResponse({ success: false, error: String(error.message || error) }),
-    );
-    return true;
-  }
-  // The side panel's Pick button: a picker on the panel's own tab.
-  if (msg?.type === 'ab-inspect-pick' || msg?.type === 'ab-inspect-pick-cancel') {
-    if (!isAgentPanelSender(_sender, chrome.runtime) || !Number.isInteger(msg.tabId)) {
-      sendResponse({ success: false, error: 'Picking starts from the extension panel' });
-      return false;
-    }
-    (msg.type === 'ab-inspect-pick' ? inspectController.startDirect(msg.tabId, { keep: msg.keep === true }) : inspectController.cancelDirect(msg.tabId)).then(
-      result => sendResponse({ success: true, ...result }),
-      error => sendResponse({ success: false, error: String(error.message || error) }),
-    );
-    return true;
-  }
-  if (msg?.type === 'ab-conversation-window') {
-    if (!isAgentPanelSender(_sender, chrome.runtime)) {
-      sendResponse({ success: false, error: 'Window navigation requires the packaged extension panel' });
-      return false;
-    }
-    conversationWindows.show(msg.conversationId, msg.destination).then(
-      result => sendResponse({ success: true, ...result }),
-      error => sendResponse({ success: false, error: String(error.message || error) }),
-    );
-    return true;
-  }
-  if (msg?.type === 'ab-tab-grant') {
-    if (!isAgentPanelSender(_sender, chrome.runtime)) {
-      sendResponse({ success: false, error: 'Agent services require the packaged extension panel' });
-      return false;
-    }
-    handleTabGrantMessage(msg).then(
-      result => sendResponse({ success: true, ...result }),
-      error => sendResponse({ success: false, error: String(error.message || error), reason: error.reason || null }),
-    );
-    return true;
-  }
-  if (msg?.type === 'ab-agent-request') {
-    if (!isAgentPanelSender(_sender, chrome.runtime)) {
-      sendResponse({ success: false, error: 'Agent services require the packaged extension panel' });
-      return false;
-    }
-    if (!pageOperationAllowed(msg.operation)) {
-      sendResponse({ success: false, error: 'This Inspect & Ask operation is only available from the input panel' });
-      return false;
-    }
-    agentPanelBridge.request(msg.operation, msg.params ?? {}).then(
-      async result => {
-        if (msg.operation === 'conversationDelete' && result.deleted?.id) {
-          try { await conversationWindows.forget(result.deleted.id); }
-          catch (error) { result.deleted.pageCleanup = { error: String(error.message || error) }; }
-        }
-        sendResponse({ success: true, result });
-      },
-      error => sendResponse({ success: false, error: String(error.message || error) }),
-    );
-    return true;
-  }
-  // Version banners in the popup and side panel (version-notice.js).
-  if (msg?.type === 'ab-cli-upgrade' || msg?.type === 'ab-apply-update') {
-    const popup = _sender?.id === chrome.runtime.id && !_sender.tab && _sender.url === chrome.runtime.getURL('popup.html');
-    if (!popup && !isAgentPanelSender(_sender, chrome.runtime)) {
-      sendResponse({ success: false, error: 'Updates start from the extension popup or panel' });
-      return false;
-    }
-    try {
-      if (msg.type === 'ab-cli-upgrade') startCliUpgrade();
-      else if (versionState().update?.canApplyNow) void applyUpdateWhenIdle();
-      else throw new Error(t('bg_update_not_now'));
-      sendResponse({ success: true, ...versionState() });
-    } catch (error) {
-      sendResponse({ success: false, error: String(error.message || error) });
-    }
-    return false;
   }
   // The setup guide (onboarding.js) polls this while the CLI is missing:
   // retry the native host now instead of after the backoff.
@@ -3732,7 +3157,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         connectHost();
       } catch (e) {}
     }
-    sendResponse({ ...hostStatusForUi(), tabCount: tabs.size, host: HOST_NAME, agentPanelEntry,
+    sendResponse({ ...hostStatusForUi(), tabCount: tabs.size, host: HOST_NAME,
       cursorCleanupPending: cursorOverlay.pendingTabs(), ...versionState() });
   }
   return false;
@@ -3753,8 +3178,6 @@ function scheduleKeepalivePing() {
     keepaliveTimer = null;
     sweepIdleTabs();
     if (!port) return; // disconnected; connectHost() will restart the loop
-    pollScheduleNotifications();
-    pollTurnNotifications();
     postToHost({ method: 'ping' }); // host pongs (or ignores); the send is what matters
     scheduleKeepalivePing();
   }, KEEPALIVE_PING_MS);
@@ -3773,17 +3196,12 @@ chrome.alarms.onAlarm.addListener((a) => {
   if (a.name !== 'keepalive') return;
   void whenReady(() => {
     sweepIdleTabs();
-    maybeCheckForUpdate();
     if (!port) {
-      void applyUpdateWhenIdle();
       connectHost();
     } else {
       // Prune dead records, re-announce owned tabs, then resync the host's
       // list: a periodic backstop for anything a race left behind (#519).
-      void Promise.allSettled([pruneDeadTabRecords(), reattachOwnedTabs()]).then(() => {
-        syncRelayTargets();
-        return applyUpdateWhenIdle();
-      });
+      void Promise.allSettled([pruneDeadTabRecords(), reattachOwnedTabs()]).then(syncRelayTargets);
       scheduleKeepalivePing();
     }
   });

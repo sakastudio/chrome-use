@@ -81,7 +81,7 @@
   <header>
     <div class="logo"><img src="icons/icon128.png" alt="" /></div>
     <div>
-      <div class="title">chrome-use</div>
+      <div class="title">chrome-use fork</div>
       <div class="tag" data-i18n="popup_tagline">Local browser automation bridge</div>
     </div>
   </header>
@@ -103,14 +103,6 @@
       <code id="hintCommand">chrome-use status</code>
     </div>
 
-    <section class="setup" id="setup" hidden></section>
-    <section class="setup" id="setupDone" hidden>
-      <p class="onboard-title" data-i18n="panel_onboard_connected">Connected</p>
-      <p class="onboard-intro" data-i18n="panel_onboard_popup_next">Open the chrome-use side panel to pick an agent and ask your first question.</p>
-    </section>
-
-    <div class="versions" id="versionNotices" hidden></div>
-    <p class="desc" id="versionError" hidden></p>
     <div class="versions" id="siteAccess" hidden>
       <div class="version-notice warn">
         <div data-i18n="popup_site_access_text">Site access is off. When a password manager's menu covers a field on chrome-use's tab, the agent waits for you to press Escape.</div>
@@ -118,17 +110,14 @@
       </div>
     </div>
 
-    <p class="desc" id="inspectError" hidden></p>
     <div class="actions">
-      <button class="primary" data-action="inspect" title="Pick an element on this page and send a change request to your coding agent (Alt+Shift+C)" data-i18n="popup_inspect" data-i18n-title="popup_inspect_title">Inspect element</button>
-      <button data-action="options" data-i18n="popup_settings">Settings</button>
+      <button class="primary" data-action="options" data-i18n="popup_settings">Settings</button>
     </div>
   </main>
 
   <footer>
     <span class="privacy" data-i18n="popup_privacy">Runs locally · no tracking</span>
-    <a data-href="https://chrome-use.leeguoo.com" data-i18n="popup_docs">Docs</a>
-    <a id="repo" data-href="https://github.com/leeguooooo/chrome-use">GitHub</a>
+    <a id="repo" data-href="https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md" data-i18n="popup_docs">Docs</a>
   </footer>
 
   <script type="module" src="popup.js"></script>

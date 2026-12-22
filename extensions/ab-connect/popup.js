@@ -4,10 +4,7 @@
 
 import { t, i18nReady, applyI18n } from './i18n.js'
 import { missingHostHint } from './native-host-hint.js'
-import { versionNotices } from './version-notice.js'
-import { renderVersionNotices } from './version-banner.js'
 import { SITE_ACCESS, hasSiteAccess } from './site-access.js'
-import { HostSetupTracker, HOST_POLL_MS, hostSetupPlan, renderHostSetup, readArchitecture, currentPlatform } from './onboarding.js'
 
 await i18nReady;
 applyI18n(document)
@@ -23,59 +20,9 @@ const hintCommand = document.getElementById('hintCommand')
 let resolved = false
 let statusEpoch = 0
 
-// First-run setup: the CLI is not installed (onboarding.js). The guide stays
-// while the worker retries; the popup polls so it flips as soon as the
-// installer has registered the host.
-const setupTracker = new HostSetupTracker()
-const setupBox = document.getElementById('setup')
-const setupDone = document.getElementById('setupDone')
-let setupRendered = false
-let setupPoll = null
-
-function renderSetup(state) {
-  const active = setupTracker.update(state)
-  setupBox.hidden = !active
-  setupDone.hidden = !(setupTracker.completed && state?.connected)
-  if (active && !setupRendered) {
-    setupRendered = true
-    readArchitecture().then(architecture => {
-      renderHostSetup(setupBox, hostSetupPlan({ platform: currentPlatform(), architecture }), { document, t, chrome: globalThis.chrome })
-    })
-  }
-  if (active && !setupPoll && globalThis.chrome?.runtime?.sendMessage) {
-    setupPoll = setInterval(() => {
-      chrome.runtime.sendMessage({ type: 'ab-host-retry' }).catch(() => {})
-    }, HOST_POLL_MS)
-  } else if (!active && setupPoll) {
-    clearInterval(setupPoll)
-    setupPoll = null
-  }
-  return active
-}
-
-
-// CLI / extension version banners. Shown whatever the connection state: a
-// pending extension update matters even while the CLI is not paired.
-function renderVersions(state) {
-  renderVersionNotices(document.getElementById('versionNotices'), versionNotices({
-    cli: state?.cli, legacyCli: state?.legacyCli === true, platform: globalThis.navigator?.userAgentData?.platform || globalThis.navigator?.platform || '',
-    cliUpgrade: state?.cliUpgrade, update: state?.update, extensionVersion: state?.extensionVersion,
-  }), { document, t, onAction: versionAction })
-}
-
-async function versionAction(action) {
-  const note = document.getElementById('versionError')
-  note.hidden = true
-  if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return
-  const type = action === 'upgradeCli' ? 'ab-cli-upgrade' : 'ab-apply-update'
-  const response = await chrome.runtime.sendMessage({ type }).catch((error) => ({ success: false, error: String(error.message || error) }))
-  if (!response?.success) { note.hidden = false; note.textContent = response?.error || t('popup_update_failed') }
-}
-
+// fork: 上流の配布物を取りに行く導入案内と、更新の案内・ボタンは出さない。
 function render(state) {
   resolved = true
-  renderVersions(state)
-  const setupActive = renderSetup(state)
   const connected = !!(state && state.connected)
   dot.classList.remove('on', 'off')
   if (connected) {
@@ -90,23 +37,22 @@ function render(state) {
       tabPill.classList.add('hidden')
     }
     hint.style.display = 'none'
-  } else if (state?.connectionState === 'connecting' && !setupActive) {
+  } else if (state?.connectionState === 'connecting') {
     label.textContent = t('popup_status_connecting')
     sub.textContent = t('popup_status_connecting_detail')
     tabPill.classList.add('hidden')
     hint.style.display = 'none'
   } else {
     dot.classList.add('off')
-    label.textContent = setupActive ? t('panel_onboard_status_missing') : t('popup_status_not_paired')
-    sub.textContent = setupActive ? t('panel_onboard_status_missing_detail') : state?.connectionError || t('popup_status_not_paired_detail')
+    label.textContent = t('popup_status_not_paired')
+    sub.textContent = state?.connectionError || t('popup_status_not_paired_detail')
     tabPill.classList.add('hidden')
     if (state?.standalone) {
       hint.style.display = 'none'
       hintCommand.textContent = ''
       return
     }
-    // The setup guide replaces the one-line hint.
-    hint.style.display = setupActive ? 'none' : 'block'
+    hint.style.display = 'block'
     const missingHost = missingHostHint(state?.connectionError)
     hintText.textContent = missingHost
       ? t('popup_hint_install_host')
@@ -149,18 +95,6 @@ document.querySelectorAll('[data-href]').forEach((a) => {
     } else {
       window.open(url, '_blank')
     }
-  })
-})
-
-// Inspect & Ask: the popup click grants activeTab for the current tab, so the
-// background can inject the picker there. Errors stay visible in the popup.
-document.querySelectorAll('[data-action="inspect"]').forEach((button) => {
-  button.addEventListener('click', async () => {
-    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return
-    const response = await chrome.runtime.sendMessage({ type: 'ab-inspect-start' }).catch((error) => ({ success: false, error: String(error.message || error) }))
-    if (response?.success) { window.close(); return }
-    const note = document.getElementById('inspectError')
-    if (note) { note.hidden = false; note.textContent = response?.error || t('popup_inspect_failed') }
   })
 })
 

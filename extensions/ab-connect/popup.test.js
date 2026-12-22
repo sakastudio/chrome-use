@@ -4,11 +4,8 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { t, applyI18n } from './i18n.js'
-import { versionNotices } from './version-notice.js'
-import { renderVersionNotices } from './version-banner.js'
 import { missingHostHint } from './native-host-hint.js'
 import { SITE_ACCESS, hasSiteAccess } from './site-access.js'
-import { HostSetupTracker, HOST_POLL_MS, hostSetupPlan, renderHostSetup, readArchitecture, currentPlatform } from './onboarding.js'
 
 // popup.js is a module; vm runs it as a script with its i18n import supplied.
 const source = readFileSync(new URL('./popup.js', import.meta.url), 'utf8')
@@ -37,8 +34,7 @@ function popup(initial, extensionAvailable = true, deferred = false, permissions
     setTimeout(callback, delay) { timers.push({ callback, delay }) },
     setInterval(callback, delay) { intervals.push({ callback, delay }); return intervals.length },
     clearInterval() {},
-    t, applyI18n, versionNotices, renderVersionNotices, missingHostHint, SITE_ACCESS, hasSiteAccess,
-    HostSetupTracker, HOST_POLL_MS, hostSetupPlan, renderHostSetup, currentPlatform, readArchitecture: async () => 'arm',
+    t, applyI18n, missingHostHint, SITE_ACCESS, hasSiteAccess,
   }
   if (!extensionAvailable) delete context.chrome
   vm.runInNewContext(source, context)
@@ -58,15 +54,15 @@ test('native host failure updates an open popup with the actual error', () => {
   const p = popup({ connected: false, connectionState: 'connecting' })
   p.change({ connected: false, connectionState: 'disconnected',
     connectionError: 'Specified native messaging host not found.' })
-  // No CLI on the computer: the setup guide takes over (onboarding.js).
-  assert.equal(p.nodes.get('statusLabel').textContent, 'chrome-use is not installed on this computer yet')
-  assert.equal(p.nodes.get('setup').hidden, false)
-  assert.equal(p.nodes.get('hint').style.display, 'none')
-  assert.equal(p.intervals.length, 1)
+  // fork: no guide that downloads the upstream build; the local command is named.
+  assert.equal(p.nodes.get('statusLabel').textContent, 'Not paired')
+  assert.equal(p.nodes.get('statusSub').textContent, 'Specified native messaging host not found.')
+  assert.equal(p.nodes.get('hint').style.display, 'block')
+  assert.equal(p.nodes.get('hintCommand').textContent, 'chrome-use extension install')
+  assert.equal(p.intervals.length, 0)
   p.change({ connected: true, connectionState: 'connected', tabCount: 0 })
   assert.equal(p.nodes.get('statusLabel').textContent, 'Connected')
-  assert.equal(p.nodes.get('setup').hidden, true)
-  assert.equal(p.nodes.get('setupDone').hidden, false)
+  assert.equal(p.nodes.get('hint').style.display, 'none')
 })
 
 
@@ -113,17 +109,13 @@ test('popup text follows the Chrome UI language', async () => {
   } finally { installI18n('en') }
 })
 
-test('popup shows an outdated CLI and a waiting extension update', () => {
+test('popup names no upgrade, download or Inspect & Ask, whatever the host reports', () => {
   const p = popup({ connected: true, connectionState: 'connected', tabCount: 0,
-    cli: { version: '1.5.235', latest: '1.5.240', onDisk: '1.5.235', autoUpgrade: false, selfUpgrade: 'ready', lastAutoUpgrade: null },
-    update: { pending: true, version: '0.5.80', reason: 'recent_activity', canApplyNow: false } })
-  const box = p.nodes.get('versionNotices')
-  assert.equal(box.hidden, false)
-  const texts = box.children.map(b => b.children[0].textContent)
-  assert.match(texts[0], /1\.5\.240 is available \(you have 1\.5\.235\)/)
-  assert.match(texts[1], /0\.5\.80 is downloaded/)
-  p.change({ connected: true, connectionState: 'connected', tabCount: 0 })
-  assert.equal(box.hidden, true)
+    cli: { version: '1.5.123', latest: '9.9.9', onDisk: '1.5.123', autoUpgrade: true, selfUpgrade: 'ready', lastAutoUpgrade: null },
+    update: { pending: true, version: '9.9.9', reason: 'idle', canApplyNow: true } })
+  assert.equal(p.nodes.get('statusLabel').textContent, 'Connected')
+  const page = readFileSync(new URL('./popup.html', import.meta.url), 'utf8')
+  for (const text of [source, page]) assert.doesNotMatch(text, /ab-cli-upgrade|ab-apply-update|ab-inspect-start|versionNotices|leeguooooo|leeguoo\.com/)
 })
 
 test('popup offers site access when it is off and asks Chrome on the button', async () => {

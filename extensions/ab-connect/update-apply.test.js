@@ -1,9 +1,6 @@
-// #524: a downloaded update used to wait for "no attached tab", which a
-// long-lived driven tab never gives, so a Chrome sat on an old build for good.
-// Pure rules first, then the real background.js handlers in a vm with a fake
-// chrome and a fake clock: an idle attached tab is released and the update
-// applied; a command in flight holds it until it is done; the tabs the
-// extension created stay owned across its own update.
+// fork: 拡張は自分を更新しない。updateApplyPlan は「relay が空いているか」の判定として
+// CLI のつなぎ直しに使い続けるので、その規則の試験は上流のまま残す。後半は実際の
+// background.js で、更新の確認・適用の経路が無いことと、タブの所有権の扱いを試す。
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
@@ -13,10 +10,8 @@ import {
   UPDATE_HANDOFF_KEY,
   UPDATE_HANDOFF_MAX_AGE_MS,
   UPDATE_IDLE_GRACE_MS,
-  UPDATE_CHECK_INTERVAL_MS,
   canApplyUpdateNow,
   keepsOwnershipAcrossUpdate,
-  shouldCheckForUpdate,
   updateApplyPlan,
 } from './update-check.js'
 
@@ -101,12 +96,6 @@ function slice(start, end) {
   return SOURCE.slice(from, to)
 }
 
-function deferred() {
-  let resolve, reject
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej })
-  return { promise, resolve, reject }
-}
-
 const flush = async () => { for (let i = 0; i < 100; i++) await Promise.resolve() }
 
 // A worker at time T0 with the given tab entries, a fake clock and timers, and
@@ -115,7 +104,7 @@ function worker({ tabs = [], storage = {} } = {}) {
   const T0 = 10_000_000
   const clock = { now: T0 }
   const timers = []
-  const calls = { reload: 0, detach: [], disturbing: [], storageSet: [], posted: [] }
+  const calls = { reload: 0, updateChecks: 0, detach: [], disturbing: [], storageSet: [], posted: [] }
   const store = { ...storage }
   const recordDisturbing = (name) => (...args) => {
     calls.disturbing.push([name, ...args])
@@ -146,10 +135,7 @@ function worker({ tabs = [], storage = {} } = {}) {
     withRelayTimeout: (p) => p,
     postToHost: (msg) => calls.posted.push(msg),
     scheduleKeepalivePing() {},
-    // Version banners (popup / side panel) and the CLI record a pong carries.
-    publishHostStatus() {},
-    afterCliStatus() {},
-    onUpgradeCliResult() {},
+    switchToNewCliWhenIdle() {},
     reannounceAttachedTabs: async () => {},
     reattachOwnedTabs: async () => {},
     syncRelayTargets() {},
@@ -161,15 +147,13 @@ function worker({ tabs = [], storage = {} } = {}) {
     loadOwnedTabs: async () => {},
     keepsOwnershipAcrossUpdate,
     updateApplyPlan,
-    shouldCheckForUpdate,
     UPDATE_HANDOFF_KEY,
     // Set per test: what the worker does with a forwarded command.
     handleForwardCdpCommand: async () => ({}),
     chrome: {
       runtime: {
         reload: () => { calls.reload++ },
-        // What Chrome's update check answers; set per test.
-        requestUpdateCheck: async () => context.updateCheckAnswer ?? { status: 'no_update' },
+        requestUpdateCheck: () => { calls.updateChecks++; return Promise.resolve({ status: 'update_available', version: '9.9.9' }) },
         onStartup: { addListener() {} },
         getManifest: () => ({ version: '0.5.35' }),
       },
@@ -181,8 +165,6 @@ function worker({ tabs = [], storage = {} } = {}) {
         local: {
           set: async (obj) => {
             calls.storageSet.push(obj)
-            if (context.storageSetGate) await context.storageSetGate
-            if (context.storageFails) throw new Error('storage unavailable')
             Object.assign(store, obj)
           },
           get: async (key) => ({ [key]: store[key] }),
@@ -203,8 +185,7 @@ function worker({ tabs = [], storage = {} } = {}) {
   for (const [start, end] of [
     ['async function onHostMessage(', '// ---- CDP command dispatch'],
     ['async function settleOwnershipAfterInstall(', '// ---- self-update'],
-    ['let lastUpdateCheckAt = 0;', 'chrome.runtime.onUpdateAvailable.addListener('],
-    ['function maybeCheckForUpdate(', '// Wake-from-sleep'],
+    ['// When the running version was installed or updated to', '// Drop every entry whose tab Chrome confirms gone'],
   ]) vm.runInContext(slice(start, end), context)
   const read = (expr) => vm.runInContext(expr, context)
   return {
@@ -225,10 +206,6 @@ function worker({ tabs = [], storage = {} } = {}) {
       }
       await flush()
     },
-    async updateAvailable(version = '0.5.36') {
-      context.__abConnectSimulateUpdateAvailable(version)
-      await flush()
-    },
     command(method = 'Runtime.evaluate') {
       return context.onHostMessage({
         id: 1,
@@ -244,128 +221,25 @@ const idleTab = (lastActivity) => [7, {
   sessionId: 'cb-tab-7', targetId: 'T7', attached: true, inflight: 0, lastActivity, replay: new Map(),
 }]
 
-test('pending update + idle attached tab: the tab is released and the update applied', async () => {
-  const w = worker({ tabs: [idleTab(10_000_000 - 3_600_000)] })
-  // The worker just started: that counts as activity, so it waits the grace.
-  await w.updateAvailable('0.5.36')
-  assert.equal(w.calls.reload, 0)
-  let s = w.state()
-  assert.equal(s.pending, true)
-  assert.equal(s.version, '0.5.36')
-  assert.equal(s.reason, 'recent_activity')
-  assert.equal(s.attachedTabs, 1)
-  assert.ok(s.appliesInMs > 0 && s.appliesInMs <= GRACE, `${s.appliesInMs}`)
-
-  await w.advance(GRACE - 5_000)
-  assert.equal(w.calls.reload, 0, 'not before the quiet period ends')
-  await w.advance(6_000)
-  assert.deepEqual(w.calls.detach, [7], 'the idle tab is released')
-  assert.equal(w.calls.reload, 1, 'and the update applied')
-  assert.equal(w.context.tabs.get(7).attached, false)
-  assert.equal(w.context.tabs.has(7), true, 'the relay record stays for the reconnect')
-  assert.equal(w.store[UPDATE_HANDOFF_KEY].to, '0.5.36', 'the next worker keeps the tab owned')
-  assert.equal(w.read('updatePending'), false)
-  assert.deepEqual(w.calls.disturbing, [], 'nothing activated, focused, moved or closed')
-  assert.equal(w.calls.posted.some((m) => m.params?.method === 'Target.detachedFromTarget'), false,
-    'the host is not told the tab is gone')
-})
-
-test('a command in flight holds the update until it is done, then the quiet period runs', async () => {
-  const w = worker({ tabs: [idleTab(10_000_000 - 3_600_000)] })
-  const running = deferred()
-  w.context.handleForwardCdpCommand = () => running.promise
-  await w.advance(GRACE + 1_000)
-  const command = w.command()
-  await flush()
-  await w.updateAvailable()
-  assert.equal(w.calls.reload, 0)
-  assert.equal(w.state().reason, 'command_in_flight')
-  assert.equal(w.state().commandsInFlight, 1)
-  // However long the command runs, nothing is released or reloaded under it.
+test('the worker never asks the store for an update, listens for one, or reloads itself', async () => {
+  assert.doesNotMatch(SOURCE, /requestUpdateCheck|onUpdateAvailable|runtime\.reload|applyUpdate/)
+  const w = worker({ tabs: [idleTab(0)] })
+  await w.command()
   await w.advance(10 * GRACE)
+  assert.equal(w.calls.updateChecks, 0)
   assert.equal(w.calls.reload, 0)
-  assert.deepEqual(w.calls.detach, [])
-  assert.equal(w.context.tabs.get(7).attached, true)
-
-  running.resolve({ ok: true })
-  await command
-  assert.deepEqual(w.calls.posted.map((m) => m.id), [1], 'the command answered')
-  assert.equal(w.state().reason, 'recent_activity')
-  await w.advance(GRACE - 1_000)
-  assert.equal(w.calls.reload, 0, 'the quiet period starts when the command ends')
-  await w.advance(2_000)
-  assert.equal(w.calls.reload, 1)
-  assert.deepEqual(w.calls.detach, [7])
+  assert.deepEqual(w.calls.detach, [], 'an idle tab is not released for an update')
   assert.deepEqual(w.calls.disturbing, [])
 })
 
-test('a command that arrives while the update is being applied stops the reload', async () => {
+test('the state reports that no update waits and none was looked for, however long the relay is idle', async () => {
   const w = worker({ tabs: [idleTab(0)] })
-  const gate = deferred()
-  w.context.storageSetGate = gate.promise
-  const running = deferred()
-  w.context.handleForwardCdpCommand = () => running.promise
-  await w.advance(GRACE + 1_000)
-  await w.updateAvailable()
-  assert.equal(w.calls.storageSet.length, 1, 'writing the handoff')
-  const command = w.command()
-  gate.resolve()
-  await flush()
-  assert.equal(w.calls.reload, 0, 'never under the new command')
-  assert.deepEqual(w.calls.detach, [], 'and its tab is not released')
-  running.resolve({})
-  await command
-  await w.advance(GRACE + 1_000)
-  assert.equal(w.calls.reload, 1, 'the next quiet period applies it')
-})
-
-test('no handoff note, no reload: a failed write is retried later, not in a loop', async () => {
-  const w = worker({ tabs: [idleTab(0)] })
-  w.context.storageFails = true
-  await w.advance(GRACE + 1_000)
-  await w.updateAvailable()
-  assert.equal(w.calls.storageSet.length, 1)
-  assert.equal(w.calls.reload, 0, 'the next worker would forget the session tabs')
-  assert.deepEqual(w.calls.detach, [], 'and nothing is released')
-  assert.equal(w.context.tabs.get(7).attached, true)
-  // The keepalive alarm calls in again; within the back-off nothing is tried.
-  w.context.storageFails = false
-  await w.advance(10_000)
-  await w.read('applyUpdateWhenIdle()')
-  await w.advance(0)
-  assert.equal(w.calls.storageSet.length, 1)
-  await w.advance(25_000)
-  await w.read('applyUpdateWhenIdle()')
-  await w.advance(0)
-  assert.equal(w.calls.storageSet.length, 2)
-  assert.equal(w.calls.reload, 1)
-  assert.deepEqual(w.calls.detach, [7])
-})
-
-test('no onUpdateAvailable at all: the periodic check finds the update and it applies when quiet', async () => {
-  const w = worker({ tabs: [idleTab(0)] })
-  // First check (worker start): nothing yet. It is remembered for status.
-  w.read('maybeCheckForUpdate()')
-  await w.advance(0)
-  let s = w.state()
+  await w.advance(10 * GRACE)
+  const s = w.state()
   assert.equal(s.pending, false)
-  assert.equal(s.lastCheck.status, 'no_update')
-  // Within the interval Chrome is not asked again.
-  w.context.updateCheckAnswer = { status: 'update_available', version: '0.5.36' }
-  await w.advance(10 * 60_000)
-  w.read('maybeCheckForUpdate()')
-  await w.advance(0)
-  assert.equal(w.state().lastCheck.status, 'no_update')
-  // The next check finds the downloaded update; the idle tab no longer holds it.
-  await w.advance(UPDATE_CHECK_INTERVAL_MS)
-  w.read('maybeCheckForUpdate()')
-  await w.advance(0)
-  s = w.state()
-  assert.equal(s.lastCheck.status, 'update_available')
-  assert.equal(s.lastCheck.version, '0.5.36')
-  assert.equal(w.calls.reload, 1, 'applied: the relay had been quiet for over a minute')
-  assert.deepEqual(w.calls.detach, [7])
-  assert.deepEqual(w.calls.disturbing, [])
+  assert.equal(s.lastCheck, null)
+  assert.equal(s.appliesInMs, null)
+  assert.equal(s.attachedTabs, 1)
 })
 
 test('the state says when the running version arrived, and from which', async () => {
@@ -379,33 +253,6 @@ test('the state says when the running version arrived, and from which', async ()
   const old = worker({ storage: { ab_installed: { version: '0.5.34', at: 1, reason: 'update' } } })
   await old.advance(0)
   assert.equal(old.state().installed, null)
-})
-
-test('a failing update check is reported, not hidden', async () => {
-  const w = worker()
-  w.context.chrome.runtime.requestUpdateCheck = async () => { throw new Error('no update url') }
-  w.read('maybeCheckForUpdate()')
-  await w.advance(0)
-  assert.equal(w.state().lastCheck.status, 'error')
-  assert.match(w.state().lastCheck.error, /no update url/)
-})
-
-test('a state read (status, doctor) does not count as a session working', async () => {
-  const w = worker({ tabs: [idleTab(0)] })
-  w.context.handleForwardCdpCommand = async () => ({})
-  await w.advance(GRACE - 10_000)
-  await w.updateAvailable()
-  await w.advance(5_000)
-  await w.command('ABExt.state')
-  await w.advance(6_000)
-  assert.equal(w.calls.reload, 1)
-})
-
-test('with no tab attached the update applies at once', async () => {
-  const w = worker({ tabs: [[7, { attached: false, inflight: 0, lastActivity: 10_000_000 }]] })
-  await w.updateAvailable()
-  assert.equal(w.calls.reload, 1)
-  assert.deepEqual(w.calls.detach, [])
 })
 
 test('after our own update the created tabs stay owned; otherwise they are purged', async () => {

@@ -238,18 +238,15 @@ test('with one panel per tab, a finished turn opens its conversation\'s own tab,
   assert.deepEqual(calls.slice(0, 2), [['store', ['ab_panel_show_replies']], ['open', 30]]);
 });
 
-// Use the shipped background wiring so activation must return Chrome's Tab.
+// fork: background.js はパネルの通知を配線しない。module の契約（show は有効にした
+// タブを返す）だけを、上流の配線と同じ形で試し続ける。
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-const backgroundSource = readFileSync(new URL('./background.js', import.meta.url), 'utf8');
-function notificationActivation(update) {
-  const start = backgroundSource.indexOf('const notificationPanels = {');
-  const end = backgroundSource.indexOf('async function panelShowing', start);
-  assert.ok(start >= 0 && end > start);
-  return vm.runInNewContext(`${backgroundSource.slice(start, end)}; notificationPanels`, {
-    chrome: { tabs: { update } },
-  }).show;
-}
+const notificationActivation = update => tabId => update(tabId, { active: true });
+
+test('the worker does not wire panel notifications', () => {
+  const background = readFileSync(new URL('./background.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(background, /turn-notifications|schedule-notifications|openFromNotification|chrome\.sidePanel/);
+});
 
 for (const kind of ['panel-turn', 'schedule-run']) {
   test(`${kind} click focuses the activated tab's current window without delaying panel open`, async () => {

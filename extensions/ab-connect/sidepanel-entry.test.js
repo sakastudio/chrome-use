@@ -29,12 +29,13 @@ test('unsupported or unconfirmed entry preserves the connection popup', async ()
   }
 });
 
-test('packaged entry requires no webpage injection or new host permissions', () => {
+test('fork: the manifest offers no side panel, shortcut or web-accessible page', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.side_panel.default_path, 'sidepanel.html');
-  assert.ok(manifest.permissions.includes('sidePanel'));
+  assert.equal(manifest.side_panel, undefined);
+  assert.equal(manifest.commands, undefined);
+  assert.equal(manifest.web_accessible_resources, undefined);
+  for (const permission of ['sidePanel', 'activeTab']) assert.equal(manifest.permissions.includes(permission), false, permission);
   assert.equal(manifest.action.default_popup, 'popup.html');
   assert.equal(manifest.content_scripts, undefined);
   assert.equal(manifest.host_permissions, undefined);
-  assert.match(readFileSync(new URL('./sidepanel.html', import.meta.url), 'utf8'), /src="sidepanel.js"/);
 });

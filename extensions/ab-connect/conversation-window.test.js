@@ -96,33 +96,6 @@ test('a late relay observation cannot restore data after deletion', async () => 
   await assert.rejects(f.make().show('a'), /No saved webpage/);
 });
 
-// Exercise the shipped background handler, including its asynchronous reply.
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-const background = readFileSync(new URL('./background.js', import.meta.url), 'utf8');
-function deleteHandler(forget, result) {
-  const start=background.indexOf("  if (msg?.type === 'ab-agent-request') {");
-  const end=background.indexOf('  // Version banners',start);
-  assert.ok(start>=0&&end>start);
-  return vm.runInNewContext(`(function(msg,_sender,sendResponse){${background.slice(start,end)}})`, {
-    chrome:{runtime:{}}, isAgentPanelSender:()=>true, pageOperationAllowed:()=>true,
-    agentPanelBridge:{request:async()=>result}, conversationWindows:{forget},
-  });
-}
-test('deletion waits for saved page cleanup and reports partial failure', async () => {
-  let resolve; const pending=new Promise(r=>{resolve=r;}); let response;
-  const result={deleted:{id:'a'}};
-  const handler=deleteHandler(()=>pending,result);
-  handler({type:'ab-agent-request',operation:'conversationDelete'}, {}, reply=>{response=reply;});
-  await new Promise(r=>setImmediate(r)); assert.equal(response,undefined);
-  resolve();await new Promise(r=>setImmediate(r));assert.equal(response.success,true);
-  const failed=deleteHandler(async()=>{throw new Error('storage unavailable');},{deleted:{id:'a'}});
-  const reply=await new Promise(r=>failed({type:'ab-agent-request',operation:'conversationDelete'}, {}, r));
-  assert.equal(reply.result.deleted.id,'a');
-  assert.equal(reply.result.deleted.pageCleanup.error,'storage unavailable');
-});
-
-
 test('initial and final destinations stay distinct across navigation, reopening and restart', async () => {
   const f = fixture();
   await f.api.binding('a', f.live.get(21));

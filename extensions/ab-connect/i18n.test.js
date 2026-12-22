@@ -53,9 +53,13 @@ test('every key referenced in code, HTML or the manifest exists in en', () => {
   assert.deepEqual(missing, []);
 });
 
-test('every en key is referenced somewhere', () => {
+// fork: 止めた機能（更新ボタン・Inspect & Ask・パネル・導入案内）の文言は、上流の
+// 取り込みを楽にするため 12 言語の catalog に残してある。ここに無いキーが
+// 使われなくなったら、消し忘れとして落とす。
+const STOPPED = /^(bg_cli_upgrade_(no_host|timeout)|bg_update_not_now|ext_command_\w+|options_(inspect|turn|work_in)_\w+|options_request_failed|panel_onboard_(popup_next|status_missing_detail)|popup_inspect(_\w+)?)$/;
+test('every en key is referenced somewhere, except those of the features this fork stopped', () => {
   const keys = referencedKeys();
-  assert.deepEqual(Object.keys(en).filter(key => !keys.has(key)), []);
+  assert.deepEqual(Object.keys(en).filter(key => !keys.has(key) && !STOPPED.test(key)), []);
 });
 
 test('the manifest is localized with English as the default', () => {
@@ -63,7 +67,6 @@ test('the manifest is localized with English as the default', () => {
   assert.equal(manifest.default_locale, 'en');
   assert.match(manifest.description, /^__MSG_\w+__$/);
   assert.match(manifest.action.default_title, /^__MSG_\w+__$/);
-  assert.match(manifest.commands['inspect-element'].description, /^__MSG_\w+__$/);
   assert.ok(zh.ext_description.message.length <= 132, 'Web Store description limit');
 });
 
