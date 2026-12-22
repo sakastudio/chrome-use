@@ -469,12 +469,14 @@ pub fn load_config(args: &[String]) -> Result<Config, String> {
         .and_then(|p| read_config_file(&p))
         .unwrap_or_default();
 
-    let project_config = read_config_file(&PathBuf::from(PROJECT_CONFIG_FILENAME));
-
-    Ok(match project_config {
-        Some(project) => user_config.merge(project),
-        None => user_config,
-    })
+    // fork: 作業フォルダの設定は読まない。他人の repo に置かれた設定だけで、ログイン済み
+    // ページへの JS の注入や、接続先・起動する実行ファイルの差し替えができるため。
+    if Path::new(PROJECT_CONFIG_FILENAME).exists() {
+        eprintln!(
+            "note: ./{PROJECT_CONFIG_FILENAME} is ignored by this fork; pass `--config ./{PROJECT_CONFIG_FILENAME}` to use it"
+        );
+    }
+    Ok(user_config)
 }
 
 pub struct Flags {

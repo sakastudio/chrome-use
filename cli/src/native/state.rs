@@ -334,10 +334,11 @@ pub async fn save_state(
     if let Ok(key) = std::env::var("AGENT_BROWSER_ENCRYPTION_KEY") {
         let encrypted = encrypt_data(json_str.as_bytes(), &key)?;
         save_path.push_str(".enc");
-        fs::write(&save_path, &encrypted)
+        crate::foreign_file::write_atomically(std::path::Path::new(&save_path), &encrypted)
             .map_err(|e| format!("Failed to write state to {}: {}", save_path, e))?;
     } else {
-        fs::write(&save_path, &json_str)
+        // fork: Cookie を平文で含むので、本人だけが読める権限で書く。
+        crate::foreign_file::write_atomically(std::path::Path::new(&save_path), json_str.as_bytes())
             .map_err(|e| format!("Failed to write state to {}: {}", save_path, e))?;
     }
 

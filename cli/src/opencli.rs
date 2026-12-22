@@ -66,8 +66,10 @@ pub fn is_ported(spec: &str) -> bool {
     PORTED.contains(&spec)
 }
 
+/// fork: 常に止めている。npm から取得した第三者の Node コードを、利用者の権限で
+/// 動かす仕組みのため。環境変数では戻せない。
 pub fn disabled() -> bool {
-    std::env::var_os("AGENT_BROWSER_SITES_NO_OPENCLI").is_some()
+    true
 }
 
 fn version() -> String {

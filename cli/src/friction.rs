@@ -297,8 +297,8 @@ fn nudge_worthy(category: &str) -> bool {
 /// `AGENT_BROWSER_NO_REPORT_HINTS=1` silences every report nudge; with the
 /// friction log off there is nothing to report from, so those stay quiet too.
 pub fn report_hints_enabled() -> bool {
-    std::env::var_os("AGENT_BROWSER_NO_REPORT_HINTS").is_none()
-        && std::env::var_os("AGENT_BROWSER_NO_FRICTION_LOG").is_none()
+    // fork: `report`（上流の GitHub への検索・投稿）を止めたので、勧めもしない。
+    false
 }
 
 /// How long after a failed action an `eval` still reads as "worked around it".

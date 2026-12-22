@@ -6,11 +6,8 @@
 //! The adapter format follows the **bb-sites** convention: one `.js` file per command, a
 //! `/* @meta {...} */` JSON header (name, description, domain, args), then an
 //! `async function(args){ ... return {...} }`. chrome-use ships none of those adapters —
-//! `chrome-use site update` fetches the community **epiral/bb-sites** pack and the
-//! official **leeguooooo/chrome-use-sites** pack at runtime into `~/.chrome-use/sites`
-//! (like a package manager pulling dependencies), so the adapters stay the property of
-//! their authors. Running an adapter navigates to its `@meta.domain` and `eval`s the
-//! function in the site's own logged-in page.
+//! `chrome-use site update` imports adapters from explicitly configured sources.
+//! Running an adapter evaluates it in the logged-in page for its declared domain.
 
 use std::path::PathBuf;
 
@@ -18,9 +15,9 @@ use serde_json::{json, Value};
 
 pub const COMMUNITY_SITES_SOURCE: &str = "epiral/bb-sites";
 pub const OFFICIAL_SITES_SOURCE: &str = "leeguooooo/chrome-use-sites";
-/// Sync order is precedence: later sources overwrite a shared `name/cmd`, so the
-/// official pack stays last to win over the community one.
-const DEFAULT_SITES_SOURCES: [&str; 2] = [COMMUNITY_SITES_SOURCE, OFFICIAL_SITES_SOURCE];
+/// fork: 既定の取得元は無い。アダプターはログイン済みページで動く JS なので、利用者が
+/// `site add` で登録したものだけを、明示の `site update` で取り込む。
+const DEFAULT_SITES_SOURCES: [&str; 0] = [];
 
 /// Built-in adapter sources, synced on every update without user configuration.
 pub fn default_sources() -> &'static [&'static str] {
@@ -1210,70 +1207,46 @@ pub fn list_adapters() -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-/// Sync both built-in packs (`epiral/bb-sites` community and
-/// `leeguooooo/chrome-use-sites` official) **plus** any configured extra sources
-/// into `~/.chrome-use/sites`. Sources are applied in order, so on a pack-dir name
-/// collision the later source wins (with a warning). Both built-in sources are
-/// required; extra sources are best-effort, so one failing (offline/private-auth)
-/// doesn't abort the others or the built-in sync. Returns the total adapter count.
+/// Import explicitly configured sources in order. Later sources take precedence.
 pub async fn update() -> Result<usize, String> {
     let dir = sites_dir().ok_or("site: cannot resolve home dir")?;
+    let sources = read_sources();
+    if sources.is_empty() {
+        return Err(crate::fork_policy::SITES.to_string());
+    }
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let client = reqwest::Client::builder()
         .user_agent("chrome-use")
         .build()
         .map_err(|e| e.to_string())?;
 
-    // 1) Built-in packs — both are first-class defaults. A hard failure preserves
-    // the original contract: an incomplete first sync must not look successful.
-    // Which source each adapter came from. Sources overlay in order, so a later
-    // one wins a shared `name/cmd` both on disk and here — the official pack is
-    // synced after the community one so ours takes precedence (see
-    // DEFAULT_SITES_SOURCES), and a configured extra source overrides both.
-    let mut provenance: std::collections::BTreeMap<String, String> = Default::default();
-    for source in default_sources() {
-        let written = sync_source(&client, source, None, &dir)
-            .await
-            .map_err(|e| format!("site update: default source `{source}` failed: {e}"))?;
-        for spec in written {
-            provenance.insert(spec, source.to_string());
-        }
-    }
-
-    // 2) Extra sources (private/org packs). Best-effort, overlaid on top. Built-in
-    // names are filtered by read_sources() for compatibility with old config files.
+    let mut provenance = std::collections::BTreeMap::new();
     let token = sources_token();
-    for source in read_sources() {
+    // fork: 既定の取得元が無いので、1 つも同期できなければ成功とは報告しない。
+    let mut failed: Vec<String> = Vec::new();
+    let mut synced = 0usize;
+    for source in sources {
         match sync_source(&client, &source, token.as_deref(), &dir).await {
             Ok(written) => {
+                synced += 1;
                 for spec in written {
                     provenance.insert(spec, source.clone());
                 }
             }
-            Err(e) => eprintln!("site update: source `{source}` skipped: {e}"),
+            Err(e) => {
+                eprintln!("site update: source `{source}` skipped: {e}");
+                failed.push(format!("`{source}`: {e}"));
+            }
         }
     }
+    if synced == 0 {
+        return Err(format!("site update: no source could be synced ({})", failed.join("; ")));
+    }
 
-    // Total adapter count after all overlays.
-    let count = list_adapters().map(|l| l.len()).unwrap_or(0);
-    // Build the domain→adapters index and stamp the sync time so navigation can
-    // suggest adapters (auto-trigger) and `needs_refresh` can pace re-syncs.
-    if let Ok(json) = serde_json::to_string(&provenance) {
-        let _ = std::fs::write(dir.join(".provenance.json"), json);
-    }
-    // OpenCLI's adapters run from its own package (see opencli.rs); a failure
-    // here never fails the update.
-    let opencli = match tokio::task::spawn_blocking(crate::opencli::sync).await {
-        Ok(outcome) => outcome,
-        Err(e) => Err(format!("opencli: {e}")),
-    };
-    if let Err(e) = &opencli {
-        eprintln!("site update: {e}");
-    }
-    if let Ok(mut last) = LAST_OPENCLI_SYNC.lock() {
-        *last = Some(opencli);
-    }
-    sync_opencli_sources().await;
+    let count = list_adapters()?.len();
+    let json = serde_json::to_vec(&provenance).map_err(|e| e.to_string())?;
+    crate::foreign_file::write_atomically(&dir.join(".provenance.json"), &json)
+        .map_err(|e| format!("site update: could not save provenance: {e}"))?;
     write_domain_index(&dir);
     if let Some(p) = last_update_path() {
         let _ = std::fs::write(p, now_secs().to_string());
@@ -1281,60 +1254,6 @@ pub async fn update() -> Result<usize, String> {
     Ok(count)
 }
 
-/// What the last [`update`] in this process did about the OpenCLI package,
-/// for `site update` to report next to its adapter count. Kept out of
-/// `update`'s return value because the automatic syncs before a `site` run
-/// have nothing to say about it.
-static LAST_OPENCLI_SYNC: std::sync::Mutex<Option<Result<crate::opencli::SyncOutcome, String>>> =
-    std::sync::Mutex::new(None);
-
-pub fn last_opencli_sync() -> Option<Result<crate::opencli::SyncOutcome, String>> {
-    LAST_OPENCLI_SYNC.lock().ok().and_then(|l| l.clone())
-}
-
-/// Refresh the OpenCLI-format sources added with `site add` and re-list them.
-/// A local dir is copied again (edits show up on the next update); a remote
-/// one is fetched only when its installed copy isn't at the trusted pin, and
-/// never moves off it. Best-effort, like the other extra sources.
-async fn sync_opencli_sources() {
-    use crate::opencli;
-    let sources = opencli::read_sources();
-    if sources.is_empty() || opencli::disabled() || !opencli::installed() {
-        return;
-    }
-    for s in &sources {
-        let local = std::path::Path::new(&s.source).is_dir();
-        if !local && s.pin.is_some() && opencli::installed_pin(&s.source) == s.pin {
-            continue;
-        }
-        let staged = match opencli::staging_dir() {
-            Ok(d) => d,
-            Err(e) => {
-                eprintln!("site update: opencli source `{}` skipped: {e}", s.source);
-                continue;
-            }
-        };
-        let fetched = fetch_pinned(&s.source, s.pin.as_deref(), &staged).await;
-        let installed = fetched.and_then(|pin| {
-            opencli::install_staged(&s.source, pin.as_deref().or(s.pin.as_deref()), &staged)
-        });
-        if let Err(e) = installed {
-            let _ = std::fs::remove_dir_all(&staged);
-            eprintln!("site update: opencli source `{}` skipped: {e}", s.source);
-        }
-    }
-    match tokio::task::spawn_blocking(opencli::index_sources).await {
-        Ok(Ok(reports)) => {
-            for r in reports {
-                for p in r.problems {
-                    eprintln!("site update: opencli source `{}`: {p}", r.source);
-                }
-            }
-        }
-        Ok(Err(e)) => eprintln!("site update: opencli sources: {e}"),
-        Err(e) => eprintln!("site update: opencli sources: {e}"),
-    }
-}
 
 /// A GitHub token for private-repo sources: `CHROME_USE_SITES_TOKEN`, else the
 /// usual `GITHUB_TOKEN` / `GH_TOKEN`. Public sources need none.
@@ -1368,7 +1287,7 @@ async fn sync_source(
     // Explicit zip / http(s) URL.
     if source.starts_with("http://") || source.starts_with("https://") {
         let strip = source.contains("github.com") || source.contains("api.github.com");
-        return fetch_zip_into(client, source, token, dir, strip).await;
+        return fetch_zip_into(client, source, None, dir, strip).await;
     }
     // GitHub `owner/repo`.
     if let Some((owner, repo)) = parse_owner_repo(source) {
@@ -1578,7 +1497,7 @@ pub async fn fetch_pinned(
         .map_err(|e| e.to_string())?;
     let token = sources_token();
     if source.starts_with("http://") || source.starts_with("https://") {
-        let bytes = download(&client, source, token.as_deref()).await?;
+        let bytes = download(&client, source, None).await?;
         let digest = check_digest(source, &bytes, pin)?;
         let strip = source.contains("github.com");
         extract_zip(&bytes, dest, strip)?;
@@ -1898,38 +1817,6 @@ fn source_rank(source: Option<&String>) -> u8 {
     match source.map(String::as_str) {
         Some(COMMUNITY_SITES_SOURCE) | None => 1,
         Some(_) => 0,
-    }
-}
-
-const DEFAULT_TTL_DAYS: u64 = 7;
-
-/// Whether the adapter packs should be (re)synced: true on first use (nothing
-/// installed) or when the last sync is older than the TTL. Disabled by
-/// `AGENT_BROWSER_SITES_NO_AUTO_UPDATE=1`; TTL overridable via
-/// `AGENT_BROWSER_SITES_TTL_DAYS` (0 = always).
-pub fn needs_refresh() -> bool {
-    if std::env::var_os("AGENT_BROWSER_SITES_NO_AUTO_UPDATE").is_some() {
-        return false;
-    }
-    let Some(dir) = sites_dir() else {
-        return false;
-    };
-    // First use: no adapters installed yet.
-    if list_adapters().map(|l| l.is_empty()).unwrap_or(true) {
-        let _ = &dir;
-        return true;
-    }
-    let ttl_days = std::env::var("AGENT_BROWSER_SITES_TTL_DAYS")
-        .ok()
-        .and_then(|s| s.parse::<u64>().ok())
-        .unwrap_or(DEFAULT_TTL_DAYS);
-    let ttl = ttl_days.saturating_mul(86_400);
-    match last_update_path().and_then(|p| std::fs::read_to_string(p).ok()) {
-        Some(s) => match s.trim().parse::<u64>() {
-            Ok(ts) => now_secs().saturating_sub(ts) >= ttl,
-            Err(_) => true,
-        },
-        None => true, // no marker → treat as stale
     }
 }
 
@@ -3481,18 +3368,10 @@ async function(args) { if (!args.username) return {error: 'Missing argument: use
     }
 
     #[test]
-    fn built_in_sources_include_community_and_official_packs() {
-        assert_eq!(
-            default_sources(),
-            &["epiral/bb-sites", "leeguooooo/chrome-use-sites"]
-        );
-        assert!(is_default_source("epiral/bb-sites"));
-        assert!(is_default_source(" leeguooooo/chrome-use-sites "));
-        assert!(!is_default_source("example/private-sites"));
-        assert!(!add_source(OFFICIAL_SITES_SOURCE).unwrap());
-        assert!(remove_source(COMMUNITY_SITES_SOURCE)
-            .unwrap_err()
-            .contains("built-in default source"));
+    fn fork_has_no_built_in_sources() {
+        assert!(default_sources().is_empty());
+        assert!(!is_default_source(COMMUNITY_SITES_SOURCE));
+        assert!(!is_default_source(OFFICIAL_SITES_SOURCE));
     }
 
     // Regression: positional args must follow DECLARATION order, not serde's

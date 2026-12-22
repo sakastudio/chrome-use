@@ -12,49 +12,12 @@ pub(super) fn check(checks: &mut Vec<Check>) {
     let category = "Versions";
     let cli_version = env!("CARGO_PKG_VERSION");
 
-    // CLI — compare against the latest seen by the background update check.
-    match upgrade::cached_latest_version() {
-        Some(latest) if upgrade::version_is_newer(&latest, cli_version) => {
-            // Say why the background upgrade has not kept it current, so the
-            // fix line is the step that actually works.
-            let why = match (upgrade::last_auto_upgrade(), upgrade::self_upgrade()) {
-                (Some(last), _) if !last.ok => format!(
-                    "; the background upgrade failed: {}",
-                    last.error.unwrap_or_default()
-                ),
-                (_, upgrade::SelfUpgrade::Disabled) => {
-                    "; background upgrades are off (CHROME_USE_AUTO_UPGRADE=0)".to_string()
-                }
-                (_, upgrade::SelfUpgrade::Unwritable) => {
-                    "; installed where it cannot upgrade itself".to_string()
-                }
-                _ => String::new(),
-            };
-            let fix = match upgrade::self_upgrade() {
-                upgrade::SelfUpgrade::Unwritable | upgrade::SelfUpgrade::Windows => {
-                    upgrade::manual_upgrade_command()
-                }
-                _ => "chrome-use upgrade".to_string(),
-            };
-            checks.push(
-                Check::new(
-                    "versions.cli",
-                    category,
-                    Status::Warn,
-                    format!("CLI {cli_version} (newer available: {latest}{why})"),
-                )
-                .with_fix(fix),
-            );
-        }
-        _ => {
-            checks.push(Check::new(
-                "versions.cli",
-                category,
-                Status::Pass,
-                format!("CLI {cli_version}"),
-            ));
-        }
-    }
+    checks.push(Check::new(
+        "versions.cli",
+        category,
+        Status::Pass,
+        format!("CLI {cli_version}"),
+    ));
 
     // Extension — the build this CLI shipped alongside (embedded at compile time
     // from the extension manifest) is what we expect to be running.
@@ -71,67 +34,19 @@ pub(super) fn check(checks: &mut Vec<Check>) {
                 connect::newer_extension_hint(&ext, expected_ext),
             ));
         }
-        // Behind the bundled build is only a WARNING when a newer build is
-        // actually published — the bundled version routinely runs ahead of the
-        // Web Store, and telling people to hit Update for a build that isn't
-        // released is a dead end (#186). Ask the Store before judging.
         Some(ext) if upgrade::version_is_newer(expected_ext, &ext) => {
-            let store = connect::store_extension_version();
-            match connect::classify_ext_version(&ext, expected_ext, store.as_deref()) {
-                connect::ExtVersionVerdict::BehindStore { store } => checks.push(
-                    Check::new(
-                        "versions.extension",
-                        category,
-                        Status::Warn,
-                        format!("extension {ext} is behind the published {store}"),
-                    )
-                    // Advice a policy-installed user cannot follow is worse
-                    // than none: their extension row has no update control at
-                    // all, which reads as "chrome-use took my ability to
-                    // upgrade away".
-                    .with_fix(format!(
-                        "update ab-connect: {}",
-                        connect::update_instruction()
-                    )),
-                ),
-                connect::ExtVersionVerdict::NewestPublished { store } => checks.push(Check::new(
+            checks.push(
+                Check::new(
                     "versions.extension",
                     category,
-                    Status::Pass,
-                    format!(
-                        "extension {ext} — newest published on the Web Store ({store}); \
-                             this CLI bundles {expected_ext}, not published yet"
-                    ),
+                    Status::Warn,
+                    format!("extension {ext} is behind the bundled {expected_ext}"),
+                )
+                .with_fix(format!(
+                    "Reload the exported unpacked extension. {}",
+                    crate::fork_policy::GUIDE_URL
                 )),
-                connect::ExtVersionVerdict::AheadOfStore { store } => checks.push(Check::new(
-                    "versions.extension",
-                    category,
-                    Status::Pass,
-                    format!(
-                        "extension {ext} — ahead of the published {store}, behind the bundled \
-                         {expected_ext}"
-                    ),
-                )),
-                // The guard above already excludes Current / AheadOfBundled.
-                connect::ExtVersionVerdict::Current
-                | connect::ExtVersionVerdict::AheadOfBundled
-                | connect::ExtVersionVerdict::BehindBundledStoreUnknown => checks.push(
-                    Check::new(
-                        "versions.extension",
-                        category,
-                        Status::Info,
-                        format!(
-                            "extension {ext} is behind the bundled {expected_ext} \
-                             (Web Store version unknown — offline?)"
-                        ),
-                    )
-                    .with_fix(
-                        "if a newer build is published: chrome://extensions \u{2192} \
-                         Developer mode \u{2192} Update"
-                            .to_string(),
-                    ),
-                ),
-            }
+            );
         }
         Some(ext) => {
             checks.push(Check::new(

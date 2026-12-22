@@ -18,6 +18,7 @@ mod doctor;
 mod error_envelope;
 mod findurl;
 mod flags;
+mod fork_policy;
 mod foreign_file;
 mod friction;
 mod group_lifecycle;
@@ -77,7 +78,6 @@ use install::run_install;
 use output::{
     print_command_help, print_help, print_response_with_opts, print_version, OutputOptions,
 };
-use upgrade::run_upgrade;
 
 fn serialize_json_value(value: &serde_json::Value) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| {
@@ -1810,7 +1810,7 @@ fn run_status(session: &str, json_mode: bool, browser: Option<&str>) {
         let hint = if process == connect::ChromeProcess::NotRunning {
             "Start Chrome in the intended profile, then check status again."
         } else if !host_installed || !host_healthy {
-            "Run `chrome-use extension install --all-profiles`, fully quit Chrome, then reopen the intended profile."
+            "Run `chrome-use extension install`, then reload the unpacked extension in the intended profile."
         } else {
             connect::RELAY_PAIRING_HELP
         };
@@ -2470,46 +2470,26 @@ fn main() {
         exit(1);
     }
     if native_host {
+        let origin = if nm_arg1.as_deref() == Some("__nm-host") {
+            env::args().nth(2)
+        } else {
+            nm_arg1.clone()
+        };
+        if origin
+            .is_some_and(|value| value != format!("chrome-extension://{}/", connect::EXTENSION_ID))
+        {
+            eprintln!("Native messaging is restricted to the unpacked chrome-use fork.");
+            exit(1);
+        }
         connect::run_nm_host();
         return;
     }
-    if nm_arg1.as_deref() == Some("__panel-service") {
-        if let Err(error) = agent_panel::run_service(&env::args().skip(2).collect::<Vec<_>>()) {
-            eprintln!("{error}");
-            exit(1);
-        }
-        return;
-    }
-
     // ChromeUse.app opened from Finder (the disk image the extension's setup
     // guide downloads): install and register the native host, then say so in
     // a dialog. Narrowly detected; see gui_setup::is_finder_launch.
-    if gui_setup::finder_launch_now() {
-        exit(gui_setup::run(&[], true));
+    if gui_setup::finder_launch_now() || nm_arg1.as_deref() == Some("__gui-setup") {
+        exit(fork_policy::refuse(fork_policy::STORE, false));
     }
-    if nm_arg1.as_deref() == Some("__gui-setup") {
-        exit(gui_setup::run_cli(&env::args().skip(2).collect::<Vec<_>>()));
-    }
-
-    // Hidden update-check worker, spawned detached by maybe_notify_update() to
-    // refresh the cached latest version without blocking a real command.
-    if env::args().nth(1).as_deref() == Some("__update-check") {
-        upgrade::run_update_check();
-        return;
-    }
-
-    // Hidden background auto-upgrade worker, started by
-    // upgrade::start_background_upgrade() (a command or the native host seeing
-    // a newer release, or the extension's update button) — applies install.sh
-    // in place for the user's next run.
-    if env::args().nth(1).as_deref() == Some("__auto-upgrade") {
-        upgrade::run_auto_upgrade();
-        return;
-    }
-
-    // Non-blocking "update available" hint (stderr only; self-skips meta
-    // commands, daemon mode, CI, and the opt-out env vars).
-    upgrade::maybe_notify_update();
 
     // Native daemon mode: when AGENT_BROWSER_DAEMON is set, run as the daemon process
     if env::var("AGENT_BROWSER_DAEMON").is_ok() {
@@ -2533,19 +2513,18 @@ fn main() {
     }
 
     // Standalone dashboard server mode
+    // fork: 止めてある。Web ページから localhost 経由で CLI を実行できるため。
     if env::var("AGENT_BROWSER_DASHBOARD").is_ok() {
-        let port: u16 = env::var("AGENT_BROWSER_DASHBOARD_PORT")
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(4848);
-        let rt = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
-        rt.block_on(native::stream::run_dashboard_server(port));
-        return;
+        exit(fork_policy::refuse(fork_policy::DASHBOARD, false));
     }
-
     let args: Vec<String> = env::args().skip(1).collect();
     let mut flags = parse_flags(&args);
     let mut clean = clean_args(&args);
+
+    // fork: 止めたコマンドは、何かを始める前に理由つきで断る（fork_policy.rs）。
+    if let Some(reason) = fork_policy::stopped_command(&clean) {
+        exit(fork_policy::refuse(reason, flags.json));
+    }
 
     // `mobile …` (the phone gateway) parses its own options; global flags such
     // as `--profile` mean something else there.
@@ -2762,62 +2741,7 @@ fn main() {
     // `info` are CLI-side (download/filesystem); `site <name>/<cmd> [args]` falls
     // through to the daemon dispatch below (navigate to the adapter's domain + eval).
     if clean.first().map(|s| s.as_str()) == Some("site") {
-        // Auto-sync the adapter packs on first use and periodically (TTL, default
-        // 7d) so adapters stay fresh without a manual `site update`. Skipped for an
-        // explicit `update` (full sync below). Best-effort: offline → cached pack.
-        // Disable with AGENT_BROWSER_SITES_NO_AUTO_UPDATE=1.
-        // Pure config/subcommands (`update` does its own sync; `sources`/`add`/
-        // `remove` just edit the source list) skip the implicit auto-sync.
-        let sub = clean.get(1).map(|s| s.as_str());
-        if !matches!(
-            sub,
-            Some("update") | Some("sources") | Some("add") | Some("remove")
-        ) && site::needs_refresh()
-        {
-            let rt = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
-            match rt.block_on(site::update()) {
-                Ok(n) => {
-                    eprintln!(
-                        "{}",
-                        color::dim(&format!("site: synced {n} adapters (auto)"))
-                    )
-                }
-                Err(e) => eprintln!(
-                    "{}",
-                    color::dim(&format!(
-                        "site: auto-sync skipped ({e}); using cached adapters"
-                    ))
-                ),
-            }
-        }
-        // A command chrome-use-sites took over from OpenCLI (opencli::PORTED)
-        // that this adapter cache predates: sync now so ours runs, instead of
-        // failing or ever falling back to OpenCLI's copy.
-        {
-            let at = if clean.get(1).map(|s| s.as_str()) == Some("verify") {
-                2
-            } else {
-                1
-            };
-            if let Some(spec) = clean
-                .get(at)
-                .filter(|s| opencli::is_ported(s) && site::load_adapter(s).is_err())
-            {
-                let rt = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
-                match rt.block_on(site::update()) {
-                    Ok(_) => eprintln!(
-                        "{}",
-                        color::dim(&format!(
-                            "site: synced adapters for {spec}, which chrome-use-sites now maintains"
-                        ))
-                    ),
-                    Err(e) => eprintln!(
-                        "{}",
-                        color::dim(&format!("site: sync for {spec} failed ({e})"))
-                    ),
-                }
-            }
-        }
+        // fork: アダプターの自動同期はしない。同期は明示の `site update` だけ。
         // A `name/cmd` we have no adapter for but OpenCLI does: run it with
         // OpenCLI's runtime over this session (opencli.rs). `site verify` too.
         {
@@ -2917,24 +2841,9 @@ fn main() {
                 let rt = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
                 match rt.block_on(site::update()) {
                     Ok(n) if flags.json => {
-                        let opencli = match site::last_opencli_sync() {
-                            Some(Ok(opencli::SyncOutcome::Synced(c))) => {
-                                json!({ "installed": true, "commands": c })
-                            }
-                            Some(Ok(opencli::SyncOutcome::Skipped(why))) => {
-                                json!({ "installed": false, "reason": why })
-                            }
-                            Some(Ok(opencli::SyncOutcome::Disabled)) => {
-                                json!({ "installed": opencli::installed(), "disabled": true })
-                            }
-                            Some(Err(e)) => {
-                                json!({ "installed": opencli::installed(), "error": e })
-                            }
-                            None => Value::Null,
-                        };
                         println!(
                             "{}",
-                            json!({ "success": true, "adapters": n, "opencli": opencli })
+                            json!({ "success": true, "adapters": n, "opencli": {"disabled": true} })
                         )
                     }
                     Ok(n) => {
@@ -2943,26 +2852,14 @@ fn main() {
                             color::success_indicator(),
                             n
                         );
-                        // OpenCLI's commands are a separate install that can
-                        // be skipped (no node/npm): say so, not just a ✓.
-                        match site::last_opencli_sync() {
-                            Some(Ok(opencli::SyncOutcome::Synced(c))) => println!(
-                                "{} {}",
-                                color::success_indicator(),
-                                opencli::sync_summary(&Ok(opencli::SyncOutcome::Synced(c)))
-                            ),
-                            Some(Ok(skipped @ opencli::SyncOutcome::Skipped(_))) => eprintln!(
-                                "{} {}",
-                                color::warning_indicator(),
-                                opencli::sync_summary(&Ok(skipped))
-                            ),
-                            // Turned off on purpose: nothing to report. An
-                            // npm failure was already printed by update().
-                            Some(Ok(opencli::SyncOutcome::Disabled)) | Some(Err(_)) | None => {}
-                        }
+
                     }
                     Err(e) => {
-                        eprintln!("{} {}", color::error_indicator(), e);
+                        if flags.json {
+                            print_json_error_with_type(&e, "site_update");
+                        } else {
+                            eprintln!("{} {}", color::error_indicator(), e);
+                        }
                         exit(1);
                     }
                 }
@@ -3077,10 +2974,8 @@ fn main() {
                         })
                     );
                 } else {
-                    println!("{} (default: community)", site::COMMUNITY_SITES_SOURCE);
-                    println!("{} (default: official)", site::OFFICIAL_SITES_SOURCE);
                     for source in &sources {
-                        println!("{source} (extra)");
+                        println!("{source}");
                     }
                     for s in &opencli_sources {
                         match &s.pin {
@@ -3093,7 +2988,7 @@ fn main() {
                     eprintln!(
                         "{}",
                         color::dim(&format!(
-                            "2 default source(s) + {} extra source(s) · synced on `site update`",
+                            "{} source(s), no built-in ones in this fork · synced on `site update`",
                             sources.len() + opencli_sources.len()
                         ))
                     );
@@ -3455,10 +3350,6 @@ fn main() {
                     exit(1);
                 }
                 Ok(None) if !crate::connect::host_installed() => {
-                    // Host not set up → register it + open the Store page (one
-                    // click). Never the dev-mode "Load unpacked" lecture.
-                    crate::connect::ensure_host_installed();
-                    crate::connect::open_url(crate::connect::STORE_URL);
                     eprintln!("{}", crate::connect::extension_not_installed_message());
                     exit(1);
                 }
@@ -3553,8 +3444,6 @@ fn main() {
                         exit(1);
                     }
                     Ok(None) if !crate::connect::host_installed() => {
-                        crate::connect::ensure_host_installed();
-                        crate::connect::open_url(crate::connect::STORE_URL);
                         eprintln!("{}", crate::connect::extension_not_installed_message());
                         exit(1);
                     }

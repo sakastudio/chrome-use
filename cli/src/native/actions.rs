@@ -4695,12 +4695,6 @@ async fn auto_launch(state: &mut DaemonState) -> Result<(), String> {
                     return Err(blocker);
                 }
                 if !crate::connect::host_installed() {
-                    // The native host isn't registered → the user hasn't set the
-                    // extension up. Register the host FOR them and open the Web
-                    // Store install page (one click) — never a disruptive "quit
-                    // Chrome and restart with a debug port" lecture.
-                    crate::connect::ensure_host_installed();
-                    crate::connect::open_url(crate::connect::STORE_INSTALL_URL);
                     return Err(crate::connect::extension_not_installed_message());
                 }
                 // Host installed but the relay never came back within the wait —
@@ -5751,10 +5745,6 @@ async fn handle_launch(cmd: &Value, state: &mut DaemonState) -> Result<Value, St
                     return Err(blocker);
                 }
                 if !crate::connect::host_installed() {
-                    // Host not registered → set it up + open the Store page (one
-                    // click), never the remote-debugging lecture (#54).
-                    crate::connect::ensure_host_installed();
-                    crate::connect::open_url(crate::connect::STORE_INSTALL_URL);
                     return Err(crate::connect::extension_not_installed_message());
                 }
                 if is_final_relay_refusal(&e) || crate::connect::is_disabled_extension_blocker(&e) {

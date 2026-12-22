@@ -1753,20 +1753,10 @@ fn request_connect_window(row: &ProfileRow) -> Result<(&'static str, String), St
                 row.label()
             ),
         ),
-        None => (
-            connect::open_in_profile(&local, Some(connect::STORE_URL)),
-            "store",
-            format!(
-                "Requested the chrome-use Web Store page in {}. Click \"Add to Chrome\" there.",
-                row.label()
-            ),
-        ),
+        None => return Err(connect::extension_not_installed_message()),
     };
     if !opened {
-        let manual = match action {
-            "store" => format!("open {} in that profile", connect::STORE_URL),
-            _ => "open that profile from Chrome's profile menu".to_string(),
-        };
+        let manual = "open that profile from Chrome's profile menu";
         return Err(format!(
             "couldn't request a Chrome window in {} — {manual}, then re-run.",
             row.label()
@@ -1775,9 +1765,7 @@ fn request_connect_window(row: &ProfileRow) -> Result<(&'static str, String), St
     Ok((action, told))
 }
 
-/// Connect one more profile, lazily: open the Web Store page in that profile
-/// (one click: "Add to Chrome"), or — if the extension is already there —
-/// request a window and wait for the extension to answer on its relay.
+/// Request a window for a profile with the extension and wait for its relay.
 pub fn run_connect_profile(selector: &str, args: &[String], json_out: bool) {
     let explicit_wait: Option<u64> = args
         .iter()

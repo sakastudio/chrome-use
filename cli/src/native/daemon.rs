@@ -112,16 +112,6 @@ pub async fn run_daemon(session: &str) {
     // earlier daemon of the session may have recorded it.
     super::browser::load_no_current_tab();
 
-    // Bootstrap / refresh the site-adapter pack in the background (first-run +
-    // periodic TTL). This populates ~/.chrome-use/sites/.index.json so navigation
-    // can auto-suggest `site` commands for the page you land on, with zero added
-    // latency to any command. Best-effort; offline is a no-op.
-    if crate::site::needs_refresh() {
-        tokio::spawn(async {
-            let _ = crate::site::update().await;
-        });
-    }
-
     let socket_dir = get_daemon_socket_dir();
     if !socket_dir.exists() {
         let _ = fs::create_dir_all(&socket_dir);
@@ -249,20 +239,25 @@ pub async fn run_daemon(session: &str) {
 
     let mut stream_client: Option<Arc<RwLock<Option<Arc<CdpClient>>>>> = None;
     let mut stream_server_instance: Option<Arc<StreamServer>> = None;
-    let preferred_port = env::var("AGENT_BROWSER_STREAM_PORT")
-        .ok()
-        .and_then(|s| s.parse::<u16>().ok())
-        .unwrap_or(0);
-    match StreamServer::start_without_client(preferred_port, session.to_string(), true).await {
-        Ok((stream_server, client_slot)) => {
-            stream_client = Some(client_slot.clone());
-            if let Err(e) = fs::write(&stream_path, stream_server.port().to_string()) {
-                let _ = writeln!(std::io::stderr(), "Failed to write .stream file: {}", e);
+    // fork: 既定では待ち受けない。このサーバは認証が無く、localhost の別プロセスや開発
+    // サーバのページから、画面・入力値・Cookie を読んで操作できるため。必要なときだけ
+    // AGENT_BROWSER_STREAM_PORT か `stream enable` で明示的に始める。
+    if let Ok(port) = env::var("AGENT_BROWSER_STREAM_PORT") {
+        let started = match port.trim().parse::<u16>() {
+            Ok(port) => StreamServer::start_without_client(port, session.to_string(), true).await,
+            Err(e) => Err(format!("AGENT_BROWSER_STREAM_PORT={port}: {e}")),
+        };
+        match started {
+            Ok((stream_server, client_slot)) => {
+                stream_client = Some(client_slot.clone());
+                if let Err(e) = fs::write(&stream_path, stream_server.port().to_string()) {
+                    let _ = writeln!(std::io::stderr(), "Failed to write .stream file: {}", e);
+                }
+                stream_server_instance = Some(Arc::new(stream_server));
             }
-            stream_server_instance = Some(Arc::new(stream_server));
-        }
-        Err(e) => {
-            let _ = writeln!(std::io::stderr(), "Stream server failed to start: {}", e);
+            Err(e) => {
+                let _ = writeln!(std::io::stderr(), "Stream server failed to start: {}", e);
+            }
         }
     }
 

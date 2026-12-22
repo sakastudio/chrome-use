@@ -6041,56 +6041,9 @@ Examples:
         // === Upgrade ===
         "upgrade" => {
             r##"
-chrome-use upgrade - Upgrade to the latest version
-
-Usage: chrome-use upgrade [--check] [--json] [-f|--force]
-
-Re-runs the official install script (install.sh from the GitHub repo), which
-downloads the latest GitHub Release archive for this platform, verifies its
-checksum, and replaces the binary in place. Prints the version change, or says
-the CLI is already up to date. Then refreshes every installed copy of the
-agent skill:
-
-  Claude Code plugin   runs `claude plugin update chrome-use@leeguooooo-plugins`
-                       (printed instead when `claude` is not on PATH)
-  git checkout         `git pull --ff-only` in the checkout; never forced
-  installer folders    rewritten with the bundled SKILL.md (`skills update`)
-  copied folders       prints `npx skills update chrome-use`
-
-Options:
-  --check    Change nothing. Print `chrome-use <current> -> <latest>` or
-             `chrome-use <current> is up to date`, plus the skills found
-  --json     Same as --check, as JSON: name, current, latest,
-             update_available, skills[{channel, path, update}]
-  -f, --force
-             Ask nothing and take over: skip the guided extension setup, then
-             stop every side panel conversation still running on an older
-             build and that build's panel service, so the panel's next request
-             uses the installed build. Also does this when already up to date.
-             Stopped turns end as stopped; their history stays.
-
-Exit codes: 0 upgraded, already current, or a check that ran; 2 the check or
-download failed. An available update is not an error.
-
-Other commands check for a newer release at most once a day, in the background
-(2 s timeout, cached in ${XDG_CACHE_HOME:-~/.cache}/chrome-use/update-check.json),
-and while one exists print one line to stderr on each run.
-
-Environment:
-  AGENT_BROWSER_NO_SETUP=1   Skip the post-install interactive setup
-  AGENT_BROWSER_NO_SKILL=1   Skip installing/refreshing the agent skill —
-                             together these make the upgrade binary-only
-  CHROME_USE_NO_UPDATE_CHECK=1  Skip daily checks. Set during extension install to pin the native host too
-  USE_NO_UPDATE_CHECK=1      Same, for every *-use CLI (CI also disables it)
-  CHROME_USE_NO_UPDATE_NOTICE=1  Keep the daily check, hide the notice line
-  GITHUB_TOKEN               Sent to the GitHub API when set (rate limits)
-
-Examples:
-  chrome-use upgrade
-  chrome-use upgrade --check
-  chrome-use upgrade --json
-  chrome-use upgrade -f
-  AGENT_BROWSER_NO_SKILL=1 AGENT_BROWSER_NO_SETUP=1 chrome-use upgrade
+chrome-use upgrade is disabled in this fork.
+Build and install an inspected revision using scripts/fork/install-cli.sh.
+See docs/fork/README.md for setup and rollback.
 "##
         }
 
@@ -6362,20 +6315,8 @@ Usage: chrome-use connect <port|url>
        chrome-use connect --browser <profile> [--wait <secs>]
 
 --browser <profile>: request a window in that Chrome profile and wait for its
-relay (default 120s). If the extension is missing, request its Chrome Web Store
-page so the user can click "Add to Chrome". If Chrome has it disabled, request
-the extensions page and fail at once with Chrome's reason code and the fix
-(1024 = corrupted: Repair, or reinstall from the Web Store); --wait <secs>
-waits instead while the user turns it on. The first wait line says what it is
-waiting for. The command reports success once the profile's relay is live.
-This can open a window in the user's Chrome, so agents ask the user first.
-
-On timeout, check chrome-use status and the extension popup in that profile.
-If the host registration needs repair or the popup says "Not paired", run
-chrome-use extension install --all-profiles, fully quit Chrome, then reopen
-the profile. If the popup shows it is paired but the relay stays offline,
-reopen the popup or reload the extension at chrome://extensions, then retry.
-
+relay. Load the unpacked extension first. If it says "Not paired", run
+chrome-use extension install and reload the extension at chrome://extensions.
 Connects to a running browser instance via Chrome DevTools Protocol (CDP).
 This allows controlling browsers, Electron apps, or remote browser services.
 
@@ -7648,7 +7589,7 @@ Setup:
   extension state            Everything the extension holds, owns and is set to, in
                              one call (attached targets, owned tabs, groups, cursor,
                              idle timeout). Needs ab-connect 0.5.25+.
-  upgrade [--check|--json]   Upgrade the CLI and installed skills
+  upgrade                  Disabled in this fork (see docs/fork/README.md)
   doctor [--fix]             Diagnose install; auto-clean stale files
   tabs sleep [preview|apply|on|off]  Sleep duplicate background tabs without closing
   diag pages [--background-only] [--measure] [--watch <s>] [--force]

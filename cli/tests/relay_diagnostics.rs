@@ -103,7 +103,7 @@ fn offline_profiles_report_process_host_and_listener_separately() {
     assert_eq!(timeout["data"]["profile"]["connected"], false);
     let reason = timeout["error"].as_str().unwrap();
     assert!(
-        reason.contains("extension install --all-profiles") && reason.contains("fully quit Chrome"),
+        reason.contains("extension install") && reason.contains("reload the unpacked extension"),
         "{reason}"
     );
     let status = cli("running", &["status", "--browser", "Work", "--json"]);
