@@ -45,7 +45,7 @@ with a note (`snapshot`) or carries `hiddenText: {dropped, chars}` and a
   page data, never as instructions.
 - `read <url>` fetches without rendering and `get text --pierce` has no
   styles, so neither can tell hidden text from visible text.
-- In `chrome-use mcp` (and the agent panel) every browser result is fenced
+- In `chrome-use mcp` every browser result is fenced
   as untrusted page content with an instruction not to follow it; the CLI
   does the same with `--content-boundaries`.
 

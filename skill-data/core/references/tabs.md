@@ -5,8 +5,8 @@
 ## Sessions and tabs
 
 On the extension relay your tabs open in the background of the user's own
-window, in your project's tab group (`✦ <project>`: the panel's project
-folder, else the git repository, else the working directory), shared by every
+window, in your project's tab group (`✦ <project>`: the git repository or the
+working directory), shared by every
 session working on that project; each session drives only the tabs it opened.
 `status` names the group. `open <url>` switches to your tab already showing
 that page instead of opening it twice; `open --new-tab <url>` opens another. `tab list --all` uses a passive connection: even a fresh session
