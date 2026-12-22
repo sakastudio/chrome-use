@@ -52,46 +52,13 @@ const SKILL_DIRS: &[&str] = &["skills", "skill-data"];
 /// the CLI (see [`SkillInfo::hidden`]).
 const STUB_SKILL_DIR: &str = "skills";
 
-/// Locate the package root that contains the skill directories.
-///
-/// Resolution order:
-/// 1. AGENT_BROWSER_SKILLS_DIR env var (points directly at a single directory)
-/// 2. ../  relative to the executable (npm installs: binary is in bin/)
-/// 3. Walk up from the executable to find a project root with skills/
-///    (dev builds where binary is in target/debug/ or target/release/)
-fn find_package_root() -> Option<PathBuf> {
-    let exe = env::current_exe().ok()?;
-    let exe = exe.canonicalize().unwrap_or(exe);
-    package_root_above(exe.parent()?)
-}
-
-/// Walk up from the executable's directory to the first ancestor that holds
-/// *our* `skills/`. The first step up covers the npm layout (`bin/` -> `../`),
-/// the rest cover dev builds in `target/debug/` or `target/release/`.
-///
-/// A bare `skills/` is not enough. A single-binary install lives in
-/// `~/.local/bin`, and `~/.local/skills` or `~/skills` belonging to some other
-/// tool would be taken for the package root — which skips the embedded copy
-/// and answers `Skill not found: core`.
-fn package_root_above(exe_dir: &Path) -> Option<PathBuf> {
-    exe_dir
-        .ancestors()
-        .find(|dir| {
-            dir.join(STUB_SKILL_DIR)
-                .join("chrome-use")
-                .join("SKILL.md")
-                .is_file()
-        })
-        .map(Path::to_path_buf)
-}
-
 /// Extract the binary-embedded skill content to a per-version cache dir on
 /// first use, returning a package root that contains `skills/` and
 /// `skill-data/`. Fallback for single-binary installs (GitHub Release /
 /// install.sh) that have no on-disk skill directories. Version-stamped so an
 /// upgraded binary re-extracts fresh content.
 fn embedded_skills_root() -> Option<PathBuf> {
-    let dir_name = concat!("skills-", env!("CARGO_PKG_VERSION"));
+    let dir_name = concat!("fork-skills-", env!("CARGO_PKG_VERSION"));
     if let Some(root) = dirs::cache_dir()
         .map(|cache| cache.join("chrome-use").join(dir_name))
         .and_then(|base| extract_embedded(base, true))
@@ -162,7 +129,7 @@ fn embedded_fingerprint() -> String {
 ///
 /// Returns `(dirs, override_used)`. The flag matters because stubs are hidden by
 /// directory: an override the caller chose hides nothing, but an override
-/// pointing at a path that doesn't exist falls back to the package layout, where
+/// pointing at a path that doesn't exist falls back to the bundled layout, where
 /// `skills/` must still be treated as the stub directory.
 /// Runtime guides exposed to the native panel's explicit skill picker.
 pub(crate) fn panel_skill_dirs() -> Vec<PathBuf> {
@@ -181,19 +148,8 @@ fn find_skills_dirs() -> (Vec<PathBuf>, bool) {
         }
     }
 
-    // On-disk package root (npm install layout, or dev build walking up to repo).
-    if let Some(root) = find_package_root() {
-        let dirs: Vec<PathBuf> = SKILL_DIRS
-            .iter()
-            .map(|d| root.join(d))
-            .filter(|p| p.is_dir())
-            .collect();
-        if !dirs.is_empty() {
-            return (dirs, false);
-        }
-    }
-
-    // Fallback: skill content compiled into the binary (single-binary install).
+    // The default guide is pinned to the executable. An ancestor checkout can
+    // contain upstream instructions or a different revision of the fork.
     if let Some(root) = embedded_skills_root() {
         return (
             SKILL_DIRS
@@ -960,22 +916,6 @@ mod tests {
         // through instead of re-reading the env var here.
         let skills = discover_skills(&[stubs, data], true);
         assert!(skills.iter().all(|s| !s.hidden));
-    }
-
-    /// `~/.local/bin/chrome-use` next to someone else's `~/.local/skills` must
-    /// not read that directory as the package root.
-    #[test]
-    fn a_foreign_skills_directory_is_not_the_package_root() {
-        let tmp = tempfile::tempdir().unwrap();
-        let bin = tmp.path().join("bin");
-        let foreign = tmp.path().join(STUB_SKILL_DIR);
-        fs::create_dir_all(&bin).unwrap();
-        fs::create_dir_all(&foreign).unwrap();
-        create_test_skill(&foreign, "other-tool", "Not ours.");
-        assert_eq!(package_root_above(&bin), None);
-
-        create_test_skill(&foreign, "chrome-use", "Discovery stub.");
-        assert_eq!(package_root_above(&bin), Some(tmp.path().to_path_buf()));
     }
 
     /// The temp-dir fallback passes `reuse = false`: whatever is already there

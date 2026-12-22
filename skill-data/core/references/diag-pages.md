@@ -61,12 +61,12 @@ nothing could be read). `success` is `exitCode == 0`.
     "applies": true,             // false on direct CDP
     "version": "0.5.35",         // live extension, null when unknown
     "bundled": "0.5.35",         // the build this CLI ships with
-    "published": null,           // Web Store version, asked only when live < bundled (12 h cache)
-    "verdict": "current",        // current | behind_published | newest_published | ahead_of_published
-                                 // | behind_bundled_published_unknown | ahead_of_bundled | unknown | not_applicable
-    "behindPublished": false,    // true only when a newer build can be installed today
-    "hint": null,                // what to do: update / reload instruction (doctor's wording)
-    "pendingUpdate": null        // { blocked, message, fix } when an update is downloaded and waiting
+    "published": null,           // always null in the fork (no store lookup)
+    "verdict": "current",        // current | behind_bundled_published_unknown | ahead_of_bundled
+                                 // | unknown | not_applicable
+    "behindPublished": false,    // always false in the fork
+    "hint": null,                // manual setup or reload guidance when needed
+    "pendingUpdate": null        // legacy field; the fork does not download updates
   },
   "profile": { "id": "…", "email": "…" },   // the relay's Chrome profile; nulls on CDP
   "staleRelayRecords": 0,        // relay records of pages that are not live (#519); null on CDP

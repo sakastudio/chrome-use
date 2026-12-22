@@ -13,21 +13,12 @@ Run chrome-use + headless Chrome inside ephemeral Vercel Sandbox microVMs. A Lin
 pnpm add @vercel/sandbox
 ```
 
-The sandbox VM needs system dependencies for Chromium plus chrome-use itself. Use sandbox snapshots (below) to pre-install everything for sub-second startup.
+Use a snapshot that already contains a reviewed Linux build of the fork, Chromium and its system dependencies.
 
 ## Core Pattern
 
 ```ts
 import { Sandbox } from "@vercel/sandbox";
-
-// System libraries required by Chromium on the sandbox VM (Amazon Linux / dnf)
-const CHROMIUM_SYSTEM_DEPS = [
-  "nss", "nspr", "libxkbcommon", "atk", "at-spi2-atk", "at-spi2-core",
-  "libXcomposite", "libXdamage", "libXrandr", "libXfixes", "libXcursor",
-  "libXi", "libXtst", "libXScrnSaver", "libXext", "mesa-libgbm", "libdrm",
-  "mesa-libGL", "mesa-libEGL", "cups-libs", "alsa-lib", "pango", "cairo",
-  "gtk3", "dbus-libs",
-];
 
 function getSandboxCredentials() {
   if (
@@ -48,24 +39,12 @@ async function withBrowser<T>(
   fn: (sandbox: InstanceType<typeof Sandbox>) => Promise<T>,
 ): Promise<T> {
   const snapshotId = process.env.AGENT_BROWSER_SNAPSHOT_ID;
-  const credentials = getSandboxCredentials();
-
-  const sandbox = snapshotId
-    ? await Sandbox.create({
-        ...credentials,
-        source: { type: "snapshot", snapshotId },
-        timeout: 120_000,
-      })
-    : await Sandbox.create({ ...credentials, runtime: "node24", timeout: 120_000 });
-
-  if (!snapshotId) {
-    await sandbox.runCommand("sh", [
-      "-c",
-      `sudo dnf clean all 2>&1 && sudo dnf install -y --skip-broken ${CHROMIUM_SYSTEM_DEPS.join(" ")} 2>&1 && sudo ldconfig 2>&1`,
-    ]);
-    await sandbox.runCommand("npm", ["install", "-g", "chrome-use"]);
-    await sandbox.runCommand("npx", ["chrome-use", "install"]);
-  }
+  if (!snapshotId) throw new Error("Set AGENT_BROWSER_SNAPSHOT_ID to a reviewed fork image");
+  const sandbox = await Sandbox.create({
+    ...getSandboxCredentials(),
+    source: { type: "snapshot", snapshotId },
+    timeout: 120_000,
+  });
 
   try {
     return await fn(sandbox);
@@ -169,54 +148,13 @@ A **sandbox snapshot** is a saved VM image of a Vercel Sandbox with system depen
 
 This is unrelated to chrome-use's *accessibility snapshot* feature (`chrome-use snapshot`), which dumps a page's accessibility tree. A sandbox snapshot is a Vercel infrastructure concept for fast VM startup.
 
-Without a sandbox snapshot, each run installs system deps + chrome-use + Chromium (~30s). With one, startup is sub-second.
+Prepare the snapshot using a reviewed Linux binary from the fork revision
+and the required Chromium dependencies. Use the fork's manual build and
+installation guide.
 
-### Creating a sandbox snapshot
+https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md
 
-The snapshot must include system dependencies (via `dnf`), chrome-use, and Chromium:
-
-```ts
-import { Sandbox } from "@vercel/sandbox";
-
-const CHROMIUM_SYSTEM_DEPS = [
-  "nss", "nspr", "libxkbcommon", "atk", "at-spi2-atk", "at-spi2-core",
-  "libXcomposite", "libXdamage", "libXrandr", "libXfixes", "libXcursor",
-  "libXi", "libXtst", "libXScrnSaver", "libXext", "mesa-libgbm", "libdrm",
-  "mesa-libGL", "mesa-libEGL", "cups-libs", "alsa-lib", "pango", "cairo",
-  "gtk3", "dbus-libs",
-];
-
-async function createSnapshot(): Promise<string> {
-  const sandbox = await Sandbox.create({
-    runtime: "node24",
-    timeout: 300_000,
-  });
-
-  await sandbox.runCommand("sh", [
-    "-c",
-    `sudo dnf clean all 2>&1 && sudo dnf install -y --skip-broken ${CHROMIUM_SYSTEM_DEPS.join(" ")} 2>&1 && sudo ldconfig 2>&1`,
-  ]);
-  await sandbox.runCommand("npm", ["install", "-g", "chrome-use"]);
-  await sandbox.runCommand("npx", ["chrome-use", "install"]);
-
-  const snapshot = await sandbox.snapshot();
-  return snapshot.snapshotId;
-}
-```
-
-Run this once, then set the environment variable:
-
-```bash
-AGENT_BROWSER_SNAPSHOT_ID=snap_xxxxxxxxxxxx
-```
-
-A helper script is available in the demo app:
-
-```bash
-npx tsx examples/environments/scripts/create-snapshot.ts
-```
-
-Recommended for any production deployment using the Sandbox pattern.
+Set `AGENT_BROWSER_SNAPSHOT_ID` to the prepared image before running the examples.
 
 ## Authentication
 

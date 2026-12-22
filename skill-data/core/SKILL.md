@@ -1,7 +1,7 @@
 ---
 name: core
 description: Chrome workflow, profiles, Vue picks and async eval.
-allowed-tools: Bash(chrome-use:*), Bash(npx chrome-use:*)
+allowed-tools: Bash(chrome-use:*)
 ---
 
 # chrome-use core
@@ -89,8 +89,6 @@ page the user asked to see, a result to act on, or a login left for them.
 Everything else you opened closes. For a `Page.enable` timeout during tab
 setup, see `core/tabs` for the retry in the default window mode and cleanup instructions.
 
-When chrome-use got in your way, offer `chrome-use report --note "<goal>"`
-at the end; file it (`--submit --yes`) only once the user agrees.
 
 ## Trust boundaries and handoff
 
@@ -119,7 +117,7 @@ waits for that choice, and your own `confirm` never approves it.
 |---|---|
 | Loop, observe | `core/loop` |
 | Tab ownership, reconnect, cleanup | `core/tabs` |
-| Side panel, queue recovery, tab references, schedules, `mobile serve` | `core/agent-panel` |
+| Install or update the fork | `core/installation` |
 | Human clicks, headers, scroll, widgets, uploads, dates | `core/interacting` |
 | Reads, frames, shadow roots, screenshot crops | `core/reading` |
 | Waiting, scroll animations, observation limits | `core/waiting` |
@@ -131,7 +129,6 @@ waits for that choice, and your own `confirm` never approves it.
 | Login, protected pages, legacy relay, cookies, vault, passkeys, OAuth | `core/authentication` |
 | CAPTCHA, slider, icon clicks | `core/captcha` |
 | Sensitive actions, untrusted text | `core/trust-boundaries` |
-| `[chrome-use Inspect & Ask]` message | `core/inspect-and-ask` |
 | Persistence, idle recovery, parallel sessions | `core/session-management` |
 | Blocked autofill frames, failures, friction log | `core/known-traps`, `core/troubleshooting` |
 | Native dialogs (TLS certificate picker) | `core/native-dialogs` |

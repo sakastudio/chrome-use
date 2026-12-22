@@ -1691,7 +1691,6 @@ fn run_who(domain: &str, json_out: bool) {
 /// line so a long wait is not a silent one.
 fn connect_wait_reason(action: &str) -> &'static str {
     match action {
-        "store" => "click \"Add to Chrome\" on the Web Store page opened in that profile",
         "enable" => "turn the extension on at chrome://extensions in that profile",
         "open-window" => {
             "the extension is installed; waiting for its worker to connect in the window requested"
@@ -1702,7 +1701,6 @@ fn connect_wait_reason(action: &str) -> &'static str {
 
 fn connect_timeout_hint(action: &str) -> &'static str {
     match action {
-        "store" => "Check that Add to Chrome completed in that profile.",
         "enable" => "Check that the extension is enabled at chrome://extensions in that profile.",
         _ => connect::RELAY_PAIRING_HELP,
     }

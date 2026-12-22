@@ -4,9 +4,9 @@
 
 On Windows relay, explicit `--allow-focus-recovery` permits one native Escape recovery for a new command known not to have run (extension 0.5.103+ and a recovery-capable native host). It may briefly focus the bound agent-only window. A missing native foreground, changed user input, or unverified menu refuses input. Read `nativeFocus`, its `foregroundAuthorization` observation and restoration warnings. A foreground handoff requires matching CLI/native-host builds; update and restart a mismatched host before a new command. Never add this flag to blindly retry an `action_outcome_unknown` operation. `close` can remove an owned tab using its exact live browser target even if debugger attachment is blocked; it cannot use that fallback to close user or lent tabs. macOS native recovery remains unsupported. Full constraints: `core/connection`.
 
-## Side panel: "Specified native messaging host not found."
+## Extension popup: "Specified native messaging host not found."
 
-If this Chrome was started with `--user-data-dir` (for example by a script), its native-host manifest must be registered in that data directory on macOS/Linux. Keep it running and run `chrome-use extension install`; this also registers discovered running Chromium-family browsers with existing custom directories. For an undiscovered or stopped instance, run `chrome-use extension install --user-data-dir "/path/Chrome Data"` (repeatable, also accepts the equals form; the directory must exist). Reopen the side panel afterward or wait for automatic reconnection. Verified manifests confirm registration, not a live connection. Windows uses HKCU registration and rejects this option. Discovery scans only the current user’s processes. Failures in discovered directories warn and skip that registration; default and explicit directory failures remain errors (retry with `--user-data-dir`). Successful custom registrations are recorded in `~/.chrome-use/custom-host-dirs.json` for status and uninstall even when the browser is stopped. Recording failures warn that uninstall may leave manifests behind.
+If this Chrome was started with `--user-data-dir` (for example by a script), its native-host manifest must be registered in that data directory on macOS/Linux. Keep it running and run `chrome-use extension install`; this also registers discovered running Chromium-family browsers with existing custom directories. For an undiscovered or stopped instance, run `chrome-use extension install --user-data-dir "/path/Chrome Data"` (repeatable, also accepts the equals form; the directory must exist). Reload the unpacked extension afterward. Verified manifests confirm registration, not a live connection. Windows uses HKCU registration and rejects this option. Discovery scans only the current user’s processes. Failures in discovered directories warn and skip that registration; default and explicit directory failures remain errors (retry with `--user-data-dir`). Successful custom registrations are recorded in `~/.chrome-use/custom-host-dirs.json` for status and uninstall even when the browser is stopped. Recording failures warn that uninstall may leave manifests behind.
 
 ## Relay and debugger health
 
@@ -16,7 +16,7 @@ New native hosts acknowledge diagnostic connections and skip `attachAll`. A stil
 
 Concurrent requests attaching the same tab share one complete attachment. Replies from an old native-host connection are never replayed onto its replacement; reconnect re-announces the current tab state. Automatic detach recovery skips tabs discarded by Chrome. Optional idle debugger release (`ab_idle_detach_secs`, disabled by default) preserves active tabs in every window and rechecks command activity before releasing a background tab.
 
-JSON health contains only `transportResponsive`, `hostDiagnostic`, `debugger`, and `extensionHealth` (`windowMs`, `workerAgeMs`, `answered`, `timedOut`, `lastTimeout`, or null). `connectedProfiles` and `warnings` remain available. `extension status --json` retains `relayUp` as endpoint presence; `status --json` uses an extension transport reply. Update an older extension when a newer version is published; if the live extension is newer than this CLI expects, run `chrome-use upgrade`. Only `installType: development` identifies a development install. On macOS/Linux, doctor shows one-minute system load and CPU count; load above twice the CPU count warns and adds a hint to relay/CDP timeout errors.
+JSON health contains only `transportResponsive`, `hostDiagnostic`, `debugger`, and `extensionHealth` (`windowMs`, `workerAgeMs`, `answered`, `timedOut`, `lastTimeout`, or null). `connectedProfiles` and `warnings` remain available. `extension status --json` retains `relayUp` as endpoint presence; `status --json` uses an extension transport reply. For a version mismatch, follow the manual fork update procedure in `docs/fork/README.md`. Only `installType: development` identifies a development install. On macOS/Linux, doctor shows one-minute system load and CPU count; load above twice the CPU count warns and adds a hint to relay/CDP timeout errors.
 
 **"Ref not found" / "Element not found: @eN"**
 Page changed since the snapshot. Run `chrome-use snapshot -i` again,
@@ -190,7 +190,7 @@ and [references/authentication.md](authentication.md).
 ## Diagnosing install issues
 
 If a command fails unexpectedly (`Unknown command`, `Failed to connect`,
-stale daemons, version mismatches after `upgrade`, missing Chrome, etc.)
+stale daemons, version mismatches after a manual update, missing Chrome, etc.)
 run `doctor` before anything else:
 
 ```bash
@@ -218,50 +218,6 @@ confirm health. A timeout means no confirmation within the deadline, not proof
 of a permanent disconnect. Opening the relay connection retains its existing
 owned-target reannouncement behavior.
 
-## Friction log and bug reports
+## Local friction log
 
-Unexpected failures are logged locally by `chrome-use friction` (disable with
-`AGENT_BROWSER_NO_FRICTION_LOG=1`). Nothing leaves the machine until a report
-is filed with the user's OK.
-
-**When to offer a report.** chrome-use got in your way: a command failed and
-you worked around it (often with `eval`), an error sent you the wrong way, or
-a feature you needed was missing. Finish the task first, then offer it in one
-line. chrome-use nudges at those moments: a response carries
-`reportSuggestion` (plus one stderr line) when the same failure repeats in a
-session or an `eval` follows a failed command, and `close` mentions `report`
-after three or more failures. Each nudge appears once per failure per session;
-`AGENT_BROWSER_NO_REPORT_HINTS=1` turns them off.
-
-**The flow.**
-
-```bash
-# 1. Draft. Sends nothing; prints the markdown, matching open issues, and
-#    where it would go. Use the session you were driving.
-chrome-use report --session <name> --note "export the orders table as CSV"
-# 2. Show the draft to the user and ask. Only with their yes:
-chrome-use report --session <name> --note "…" --submit --yes
-```
-
-- The draft comes from this session's failures of the last six hours (else
-  the most recent ones); `--last N`, `--this-session` and `--any-session`
-  change that. `--title` overrides the generated title. A `--note` alone is
-  enough to report a missing feature.
-- Redacted before printing: URL query strings and fragments, cookies, tokens
-  and auth headers, typed values, emails, home-directory paths (shown as `~`),
-  and anything shaped like a secret. Host names stay. Read the draft anyway;
-  screenshots are never attached and nothing redacts pixels.
-- Duplicates: the draft carries a signature (`cu-sig-…`, the command plus the
-  error's stable words). If an open issue already has it, `--submit` posts
-  "+1, also seen on <version, platform, mode>" there instead of a new issue;
-  `--new-issue` files a separate one. The search uses `gh`, else the public GitHub
-  API, else `site github/issues` in the user's Chrome.
-- Filing uses `gh` when it is logged in, else the github.com new-issue form
-  (or comment box, for a +1) in the user's logged-in Chrome, in a tab of its
-  own that is closed afterwards, else it prints a prefilled new-issue URL for
-  the user to open (the body is cut to fit). Not signed in to github.com in
-  Chrome: the reply says so and falls back to the URL.
-- Consent: `--submit` refuses without `--yes`, unless the user pre-approved
-  with `AGENT_BROWSER_REPORT_AUTO=1` or `"report": {"auto": true}` in
-  `~/.chrome-use/config.json`. Never pass `--yes` on your own judgement.
-  `--submit --yes --dry-run` checks everything and sends nothing.
+The fork keeps `chrome-use friction` for local diagnostics and disables external reporting.

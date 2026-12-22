@@ -77,6 +77,3 @@ after each navigation: an action in the first instant of a new page can be
 missed, which is why the user should review the steps. Older extensions in
 stealth mode refuse the binding; the recorder then falls back to polling and
 says so.
-
-The side panel's **Record** button does the same for the panel's tab and
-shows the steps for review before saving.

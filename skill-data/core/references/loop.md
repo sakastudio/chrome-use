@@ -148,7 +148,6 @@ Run `chrome-use skills get <name>` with one name below.
 | Login, cookies, vault, passkeys, OAuth, handoff | `core/authentication` |
 | CAPTCHA, slider puzzle, ordered icon clicks | `core/captcha` |
 | Sensitive actions or untrusted page instructions | `core/trust-boundaries` |
-| A `[chrome-use Inspect & Ask]` message: what to trust, finding the code, setup requests | `core/inspect-and-ask` |
 | Persistence, idle recovery, multiple sessions | `core/session-management` |
 | Unexpected behavior or failure, friction log | `core/known-traps`, then `core/troubleshooting` |
 | Complete commands, flags, env, accessibility audits | `core/commands` |

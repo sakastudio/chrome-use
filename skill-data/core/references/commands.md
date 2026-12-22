@@ -591,9 +591,8 @@ pages (it replaces driving the relay with raw CDP). It runs on its own
 diagnostic connection: no daemon, no session tab, no relay restart. Per page:
 `handle`, `targetId`, url, title, `windowId`, `active` / `visible` /
 `discarded` (relay), `attached` and `owner` (`self`, `session`, `user`). On
-top: the count of stale relay records, the extension version and whether it is
-behind the published one (with the update / reload hint `doctor` gives), the
-profile and the relay connection state.
+top: the count of stale relay records, the live and bundled extension versions,
+the profile and the relay connection state. The fork does not query the store.
 
 - Without `--measure` it never attaches anything.
 - `--measure` adds `JSHeapUsedSize`, `JSHeapTotalSize`, `Nodes`,
@@ -718,7 +717,7 @@ tracked). The check is bounded: about 2 s to find the tab plus 3 s to attach
 it. `tab adopt <url>` picks such a tab up later.
 
 A click in a tab the session does not own (taken with `tab adopt`, or driven
-with `--tab <handle> --force`, as the side panel does with your tab) never
+with `--tab <handle> --force`, when explicitly authorized) never
 adopts what it opens: that tab is yours. The click still reports it —
 `openedTabStatus: unadopted`, `openedTabWarning` with its url, and with
 `--follow` `followed: false` — so the agent knows it is still on the old page;
@@ -861,7 +860,7 @@ The `frame` command accepts:
 
 ## Dialogs
 
-By default, `alert` and `beforeunload` dialogs are automatically accepted so they never block the agent. `confirm` and `prompt` dialogs still require explicit handling. Each dialog accepted this way is reported once, as `dialogsHandled` (`type`, `message`, `url`), on the reply of the command that raised it or else on the reply to the session's next command, whether that command succeeds or fails. `close --all` lists those of every session it closes in its summary, each with its `session`, and a site command run through OpenCLI reports those that its own chrome-use calls received. Values the session's commands typed from `--from-env`, `auth login --bwu` or a saved `auth login` credential, and what `fill`, `type` and `keyboard` typed into a field chrome-use recognizes as sensitive, are masked in the messages and URLs of `dialogsHandled`, also in an alert that appears after a later command. It recognizes a field by `type=password`, by a card, password or one-time-code `autocomplete` token, or by a `name`, `id`, label or placeholder that names one, such as `cardnumber`, `cvc`, `password` or `otp`; what is typed into a field known only as `cardnum` is not masked. A session keeps up to 64 KiB of such values for this; once they outgrow that, it can no longer mask them all, and each dialog it reports from then on carries its `type` and `withheld: true` instead of its message and URL. They are matched whole and as typed: an echo of only part of a value, such as its first digits, is not masked, and neither is a copy that URL encoding changed (a form sent by GET puts `a&b` in the page's address as `a%26b`). At most 20 wait for a reply; beyond that the oldest are dropped. Text output prints each one's type and message, cut to `--max-output` and between the page-content markers when `--content-boundaries` is on; for the URL, run with `--json` and read `data.dialogsHandled`. Read it after a click or a submit: a form that refuses its input often says why only in an alert. Use `--no-auto-dialog` to disable this behavior.
+By default, `alert` and `beforeunload` dialogs are automatically accepted so they never block the agent. `confirm` and `prompt` dialogs still require explicit handling. Each dialog accepted this way is reported once, as `dialogsHandled` (`type`, `message`, `url`), on the reply of the command that raised it or else on the reply to the session's next command, whether that command succeeds or fails. `close --all` lists those of every session it closes in its summary, each with its `session`. Values the session's commands typed from `--from-env`, `auth login --bwu` or a saved `auth login` credential, and what `fill`, `type` and `keyboard` typed into a field chrome-use recognizes as sensitive, are masked in the messages and URLs of `dialogsHandled`, also in an alert that appears after a later command. It recognizes a field by `type=password`, by a card, password or one-time-code `autocomplete` token, or by a `name`, `id`, label or placeholder that names one, such as `cardnumber`, `cvc`, `password` or `otp`; what is typed into a field known only as `cardnum` is not masked. A session keeps up to 64 KiB of such values for this; once they outgrow that, it can no longer mask them all, and each dialog it reports from then on carries its `type` and `withheld: true` instead of its message and URL. They are matched whole and as typed: an echo of only part of a value, such as its first digits, is not masked, and neither is a copy that URL encoding changed (a form sent by GET puts `a&b` in the page's address as `a%26b`). At most 20 wait for a reply; beyond that the oldest are dropped. Text output prints each one's type and message, cut to `--max-output` and between the page-content markers when `--content-boundaries` is on; for the URL, run with `--json` and read `data.dialogsHandled`. Read it after a click or a submit: a form that refuses its input often says why only in an alert. Use `--no-auto-dialog` to disable this behavior.
 
 ```bash
 chrome-use dialog accept [text]  # Accept dialog
@@ -963,39 +962,9 @@ One-time setup:
 chrome-use extension install        # writes the native-messaging host manifest
 ```
 
-On macOS/Linux, `chrome-use extension install` also registers the native host in existing custom data directories of running Chromium-family browsers started with `--user-data-dir=<path>`. For a browser that is not running or cannot be discovered, use `chrome-use extension install --user-data-dir "/path/Chrome Data"`; `--user-data-dir=<path>` is also accepted and the option may be repeated. Every explicit directory must already exist. The command lists written manifests and reads back their name and launcher path. This confirms registration only: reopen the side panel in that Chrome or wait for automatic reconnection. Windows uses HKCU registration and rejects this option. Discovery scans only the current user’s processes. Failures in discovered directories warn and skip that registration; default and explicit directory failures remain errors (retry with `--user-data-dir`). Successful custom registrations are recorded in `~/.chrome-use/custom-host-dirs.json` for status and uninstall even when the browser is stopped. Recording failures warn that uninstall may leave manifests behind.
+On macOS/Linux, `chrome-use extension install` also registers the native host in existing custom data directories of running Chromium-family browsers started with `--user-data-dir=<path>`. For a browser that is not running or cannot be discovered, use `chrome-use extension install --user-data-dir "/path/Chrome Data"`; `--user-data-dir=<path>` is also accepted and the option may be repeated. Every explicit directory must already exist. The command lists written manifests and reads back their name and launcher path. This confirms registration only: reload the unpacked fork in that profile or wait for automatic reconnection. Windows uses HKCU registration and rejects this option. Discovery scans only the current user’s processes. Failures in discovered directories warn and skip that registration; default and explicit directory failures remain errors (retry with `--user-data-dir`). Successful custom registrations are recorded in `~/.chrome-use/custom-host-dirs.json` for status and uninstall even when the browser is stopped. Recording failures warn that uninstall may leave manifests behind.
 
-On macOS the guided setup also offers a policy profile that installs the
-extension into every Chrome profile silently. It works, but it puts Chrome in
-**"managed by your organization"** mode: Chrome then disables and locks the
-"Use secure DNS" (DoH) setting (#187) and marks the extension "installed by
-your administrator" — no manual update/remove button (#186). Skip it with
-`chrome-use extension install --no-profile` (Web Store route instead); undo an
-approved one with `profiles remove -identifier com.leeguoo.chrome-use.connect`,
-which also uninstalls the extension the policy installed (re-add it from the
-Store). `chrome-use extension status` reports which state the machine is in.
-
-The native-messaging host accepts **both** extension origins, so either install
-works — but prefer the Store build:
-
-1. **Chrome Web Store (recommended)** — one-click *Add to Chrome*:
-   <https://chromewebstore.google.com/detail/chrome-use/knfcmbamhjmaonkfnjhldjedeobeafmk>
-   Restart-stable and auto-updating (store id `knfcmbamhjmaonkfnjhldjedeobeafmk`).
-   NOTE: the Store serves the newest **published** build, which is regularly
-   older than the version bundled with the CLI (review latency). `extension
-   status` asks the Store before calling anything OUTDATED — being on the
-   newest published build is fine, not a problem to fix.
-2. **Load unpacked (dev)** — load `<repo>/extensions/ab-connect` from source;
-   its pinned `key` gives the stable id `ciiljdlhd…`. NOTE: Load-unpacked
-   extensions can be disabled/dropped on Chrome restart (Developer-mode handling),
-   which silently drops the relay — so for unattended setups use the Store build.
-
-For Load unpacked — a GUI step (Chrome's `chrome://extensions` is privileged; the
-CLI can't load an unpacked extension):
-
-> chrome://extensions → enable **Developer mode** (top-right) → **Load unpacked** →
-> select `<repo>/extensions/ab-connect` (it appears in the list as
-> **chrome-use**)
+For installation, updates and rollback, follow the fork guide at https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md. Use a reviewed revision and the local scripts in `scripts/fork/`.
 
 Once loaded, the relay goes live and plain `chrome-use open <url>` connects
 through it automatically — `auto_connect_cdp` prefers the live extension relay
@@ -1067,7 +1036,6 @@ chrome-use console --clear             # Clear console
 chrome-use errors                      # View page errors (needs AGENT_BROWSER_CAPTURE_CONSOLE=1)
 chrome-use errors --clear              # Clear errors
 chrome-use highlight @e1               # Highlight element
-chrome-use inspect                     # Open Chrome DevTools for this session
 chrome-use trace start                 # Start recording trace
 chrome-use trace stop trace.zip        # Stop and save trace
 chrome-use profiler start              # Start Chrome DevTools profiling
@@ -1189,7 +1157,6 @@ AGENT_BROWSER_HIDE_SCROLLBARS="false"        # Keep native scrollbars visible in
 AGENT_BROWSER_SPARSE_SCREENSHOT="0"          # Don't auto-attach a screenshot to a near-empty canvas snapshot
 AGENT_BROWSER_PROVIDER="browserbase"         # Cloud browser provider
 AGENT_BROWSER_STREAM_PORT="9223"             # Override WebSocket streaming port (default: OS-assigned)
-AGENT_BROWSER_DASHBOARD_ALLOWED_HOSTS="ws.example.com"  # Extra hostnames the dashboard accepts (reverse proxy); only loopback names otherwise
 AGENT_BROWSER_CLICK_MODE="dom"               # Click strategy: "" (default: scroll-in + coordinate
                                              #   click, DOM-dispatch fallback), "coord" (strict
                                              #   coordinate only), "dom" (always element.click())

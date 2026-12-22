@@ -1,7 +1,7 @@
 ---
 name: sessions
 description: Run multiple isolated browser sessions in parallel (each --session = own cookies/tabs/refs), recover a stranded tab by CDP targetId across sessions, --reuse-tab, and reset stuck daemons (daemon status/restart). Use for multi-user flows, parallel scraping, or when a session's tab/handle got stuck.
-allowed-tools: Bash(chrome-use:*), Bash(npx chrome-use:*)
+allowed-tools: Bash(chrome-use:*)
 ---
 
 # chrome-use — Sessions & Parallel Browsers
@@ -95,7 +95,7 @@ prompt, a CAPTCHA the humanizer can't clear), not a login method.
 ```bash
 chrome-use session handoff --until-url "**/home"   # hand off AND block until done (run in background)
 chrome-use session handoff --until-text "Welcome"  # …or until the finished page's text shows
-chrome-use session handoff --wait --note "Approve the sign-in on your phone"  # …or until they click Done in the side panel / run `session done`
+chrome-use session handoff --wait --note "Approve the sign-in on your phone"  # Resume with `session done`
 chrome-use session handoff       # give THIS session to the user; agent driving commands refuse (exit 1)
 chrome-use session status        # who owns each session (agent | user)
 chrome-use session list          # all sessions + owners

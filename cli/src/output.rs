@@ -364,26 +364,6 @@ fn print_site_analyze(data: &serde_json::Value, strategy: &str, next: &[serde_js
     }
 }
 
-/// The one stderr line for a `reportSuggestion` / `reportHint`, unless the
-/// agent's shell opted out (`AGENT_BROWSER_NO_REPORT_HINTS=1`; the daemon may
-/// have been started before that was set).
-fn report_nudge_line(data: Option<&serde_json::Value>) -> Option<String> {
-    if std::env::var_os("AGENT_BROWSER_NO_REPORT_HINTS").is_some() {
-        return None;
-    }
-    let data = data?;
-    if let Some(msg) = data
-        .get("reportSuggestion")
-        .and_then(|s| s.get("message"))
-        .and_then(|v| v.as_str())
-    {
-        return Some(msg.to_string());
-    }
-    data.get("reportHint")
-        .and_then(|v| v.as_str())
-        .map(String::from)
-}
-
 pub fn print_response_with_opts(resp: &Response, action: Option<&str>, opts: &OutputOptions) {
     print_response_body(resp, action, opts);
     // `--force` acted on a tab this session did not own: say which, always,
@@ -424,14 +404,6 @@ pub fn print_response_with_opts(resp: &Response, action: Option<&str>, opts: &Ou
             if let Some(line) = relocation_line(r) {
                 eprintln!("{} {}", color::warning_indicator(), line);
             }
-        }
-    }
-    // The nudge toward `chrome-use report` — failed responses included, since
-    // the repeated failure is usually the one carrying it. In --json mode it
-    // rides in the payload instead.
-    if !opts.json {
-        if let Some(line) = report_nudge_line(resp.data.as_ref()) {
-            eprintln!("{}", color::dim(&line));
         }
     }
     // Every successful text response gets its observation, including branches
@@ -2730,7 +2702,7 @@ fn print_response_body(resp: &Response, action: Option<&str>, opts: &OutputOptio
                 println!(
                     "  Ask the user to choose Allow once, Always allow on this site, or Decline"
                 );
-                println!("  in the chrome-use side panel or its notification. Then:");
+                println!("  in the terminal that is waiting for the handoff or its notification. Then:");
                 println!(
                     "  Run: chrome-use confirm {}   (waits up to 40s for the choice)",
                     cid
@@ -4350,57 +4322,7 @@ To send the maintainers a redacted draft of it: `chrome-use report`.
         // === Bug report ===
         "report" => {
             r##"
-chrome-use report - Draft (and, with the user's OK, file) a GitHub issue
-
-Usage:
-  chrome-use report [--note "<what you were trying to do>"] [--title <t>]
-                    [--last <n>] [--this-session | --any-session] [--json]
-  chrome-use report --submit [--yes] [--new-issue] [--dry-run]
-
-For when chrome-use got in your way: a command failed and you worked around
-it, an error sent you the wrong way, or a feature was missing. At the end of
-the task, offer the user `chrome-use report`; file only once they say yes.
-
-  (no flags)       Print a redacted markdown draft from the friction log, the
-                   open issues that already track the same failure, and where
-                   it would go. Sends nothing.
-  --note <text>    What you were trying to do. Also enough on its own to report
-                   something that did not fail (a missing feature).
-  --title <t>      Issue title (default: the most frequent failure).
-  --last <n>       Draft from the last n failures (default 20).
-  --this-session   Only this session's failures (default: this session's from
-                   the last 6 hours when it has any, else all). --any-session
-                   ignores sessions.
-  --submit         File it. Refused unless --yes, AGENT_BROWSER_REPORT_AUTO=1,
-                   or "report": {"auto": true} in ~/.chrome-use/config.json.
-  --yes            The user approved this report just now.
-  --new-issue      File a new issue even if one tracks the same failure
-                   (default: a "+1, also seen on …" comment there).
-  --dry-run        With --submit: check consent and show the plan, send nothing.
-  --open           Open the prefilled new-issue page in the browser.
-  --no-search      Skip the search for existing issues.
-
-Filing tries, in order: `gh` when it is authenticated; the github.com
-new-issue form (or the issue's comment box, for a +1) in your logged-in Chrome,
-driven in its own tab that is closed afterwards; a prefilled
-https://github.com/leeguooooo/chrome-use/issues/new URL to open (body cut to
-fit). The Chrome path needs you signed in to github.com there; when you are
-not, it says so and falls back to the URL. Existing issues are found by the
-failure's signature (cu-sig-…, the same command + error) via gh, the public
-GitHub search API, or site github/issues.
-
-Testing only: AGENT_BROWSER_REPORT_REPO=<owner/repo> files into another
-repository (use a private scratch repo, never a real one by accident), and
-AGENT_BROWSER_REPORT_VIA=web skips gh when filing (=url skips Chrome too).
-
-Redacted: URL query strings and fragments, cookies, tokens, auth headers,
-typed values, emails, home-directory paths (→ ~), and anything shaped like a
-secret. Host names are kept. Screenshots are never attached.
-
-Nudges: when the same failure repeats in a session, or an `eval` follows a
-failed command, the response carries `reportSuggestion` and one stderr line;
-`close` mentions `report` after 3+ failures. Opt out:
-AGENT_BROWSER_NO_REPORT_HINTS=1.
+Upstream issue reporting is disabled. Use chrome-use friction for local diagnostics.
 "##
         }
 
@@ -4831,50 +4753,7 @@ Examples:
         // === Inspect ===
         "inspect" => {
             r##"
-chrome-use inspect - Open Chrome DevTools for the active page
-chrome-use inspect link|unlink|list - Route Inspect & Ask requests to a session
-
-Starts a local WebSocket proxy and opens Chrome's DevTools frontend in your
-default browser. The proxy routes DevTools traffic through the daemon's
-existing CDP connection, so both DevTools and chrome-use commands work
-simultaneously.
-
-Usage: chrome-use inspect
-
-Examples:
-  chrome-use open example.com
-  chrome-use inspect          # opens DevTools in your browser
-  chrome-use click "Submit"   # commands still work while DevTools is open
-
-Inspect & Ask, session side (no browser or daemon needed):
-  chrome-use inspect link <url> [--root <dir>] [--path-scope </seg>] [--json]
-  chrome-use inspect unlink <url> [--path-scope </seg>] [--json]
-  chrome-use inspect list [--json]
-
-  link hands the URL's scope to the calling ocs session (identity from
-  `ocs whoami`, working directory from `ocs who`), so requests picked on
-  that page reach this session without a click in the browser.
-    --root <dir>          Project root; default: the app root of a tracked
-                          .chrome-use/inspect.json in this worktree that
-                          matches the URL, else the session's directory.
-                          Several matching configs: --root is required.
-    --path-scope </seg>   Scope of whole path segments (/admin covers
-                          /admin/orders, not /administrator); default: the
-                          config site's scope, else / (the whole origin).
-  When an overlapping scope already goes to another session or root, link
-  writes a pending claim instead and exits 2; nothing changes until the user
-  accepts it in the Inspect & Ask frame on that page.
-  unlink removes only a scope bound to this session (longest match for the
-  URL unless --path-scope is given) and withdraws this session's pending
-  claim on it. Other sessions' bindings are removed from the extension
-  options page.
-  Exit codes: 0 done, 2 pending claim written, 1 refused (reason printed).
-
-Examples:
-  chrome-use inspect link https://test-admin.example.com/
-  chrome-use inspect link https://test.example.com/admin --path-scope /admin
-  chrome-use inspect link http://localhost:5173/ --root apps/admin
-  chrome-use inspect unlink https://test-admin.example.com/
+Inspect and Inspect & Ask are disabled in this fork. Use snapshot -i for page controls.
 "##
         }
 
@@ -5618,7 +5497,7 @@ When a field triggers payment confirmation, its description can name the field
 attribute and the kind of payment cue. Include the reason in a false-positive report.
 
 When the response says `approval: user`, the request is waiting in the
-chrome-use extension (side panel, notification, options page). Only the
+chrome-use extension (notification or options page). Only the
 user can approve it there: `confirm` then waits up to 40 seconds for their
 choice (Allow once, Always allow on this site, Decline) and runs the action
 if they allowed it. --confirm-interactive cannot approve an extension-held
@@ -5985,8 +5864,8 @@ Operations:
     --until-change       the URL/title moved and settled (does NOT take the
                          session back: the user may be mid-step)
     (any form)           the user runs `session done`, or clicks Done in the
-                         chrome-use side panel
-    --note <text>        what the user should do; shown in the side panel
+                         terminal that is waiting for the handoff
+    --note <text>        what the user should do; included in the handoff output
     --timeout <dur>      give up after <dur> (default 30m); --settle <dur> (3s)
                        Exit 0 = agent has the session back; 2 = still the user's.
   done                 (for the human) the handed-off step is finished; on an
@@ -6041,7 +5920,7 @@ Examples:
         // === Upgrade ===
         "upgrade" => {
             r##"
-chrome-use upgrade is disabled in this fork.
+CLI self-update is disabled in this fork.
 Build and install an inspected revision using scripts/fork/install-cli.sh.
 See docs/fork/README.md for setup and rollback.
 "##
@@ -6115,7 +5994,7 @@ and a notice to reload the extension after upgrading to start the new host.
 Possible duplicates use sidecar identities and concurrent TCP-only liveness;
 matching account/browser with different extension ids does not prove one profile.
 Only disable one if both are installed in the same Chrome profile.
-Update older published extensions; for a newer live extension run chrome-use upgrade.
+For a CLI or extension version mismatch, follow the manual update procedure in docs/fork/README.md.
 On macOS/Linux, shows one-minute system load and CPU count; above twice the CPU
 count warns and adds load hints to relay/CDP timeout errors.
 
@@ -6205,38 +6084,7 @@ Examples:
         // === Dashboard ===
         "dashboard" => {
             r##"
-chrome-use dashboard - Observability dashboard
-
-Usage: chrome-use dashboard [start|stop] [options]
-
-Manage the observability dashboard, a local web UI that shows live
-browser viewports and command activity feeds for all sessions.
-The dashboard is bundled into the binary and requires no separate install.
-
-Subcommands:
-  start [--port <n>]   Start the dashboard server (default port: 4848)
-  stop                 Stop the dashboard server
-
-Running 'chrome-use dashboard' with no subcommand is equivalent to 'dashboard start'.
-
-The dashboard runs as a standalone background process, independent of
-browser sessions. All sessions automatically stream to the dashboard.
-It works from http://localhost:4848 or a proxied/forwarded URL that
-reaches the dashboard server, such as https://dashboard.chrome-use.localhost
-or a Coder workspace URL. The browser stays on the dashboard origin;
-session tabs, status, and stream traffic are proxied internally, so
-session ports do not need to be exposed.
-
-Options:
-  --port <n>           Port for the dashboard server (default: 4848)
-
-Global Options:
-  --json               Output as JSON
-
-Examples:
-  chrome-use dashboard start
-  chrome-use dashboard start --port 8080
-  chrome-use dashboard stop
+The dashboard is disabled in this fork. Use chrome-use status for diagnostics.
 "##
         }
 
@@ -6426,7 +6274,7 @@ attachAll once; reload the extension after upgrading to start the new host.
 Possible duplicates use sidecar identities and concurrent TCP-only liveness checks
 (up to one second), not WebSocket handshakes. Same account/browser with different
 extension ids does not prove one profile; disable one only if both share a profile.
-Update an older published extension; newer live extensions need chrome-use upgrade.
+For a CLI or extension version mismatch, follow the manual update procedure in docs/fork/README.md.
 Only installType development identifies a development build. Doctor shows system
 load and CPU count; high load also adds hints to relay/CDP timeout errors.
 After a native host disconnect, the extension schedules its first retry after
@@ -6764,9 +6612,9 @@ Restart your agent or reload its skills after installation.
 
 Two different things can be out of date, and only one of them needs `update`:
 
-  * the content `skills get` prints is bundled INTO this binary, so it always
-    matches `chrome-use --version` — upgrade the binary (`chrome-use upgrade`)
-    and it is current;
+  * the content `skills get` prints
+    comes from the installed binary by default. To
+    replace the binary and its bundled guides, see docs/fork/README.md;
   * a SKILL.md copy installed into a runner (Claude Code, Codex, …) lives
     outside this binary and does not move when the binary does — that is what
     `chrome-use skills update` re-adds.
@@ -6883,7 +6731,7 @@ Usage:
   chrome-use site <name>/<command> [positional...] [--key value]
                                        [--until-done] [--timeout <secs|Ns|Nm>]
   chrome-use site list                 List installed adapters (name/command)
-  chrome-use site update               Fetch/refresh the adapter packs
+  chrome-use site update               Import explicitly configured adapter sources
   chrome-use site info <name>/<command> Show one adapter's args and domain
   chrome-use site info <name>          Show one pack's adapters, their args and usage
   chrome-use site analyze [url]        Find a page's API calls, embedded state and
@@ -6891,51 +6739,23 @@ Usage:
   chrome-use site verify <name>/<command> [args] [--write-fixture]
                                        Run it and compare the result's shape with a
                                        recorded fixture (--write-fixture records one)
-  chrome-use site add <owner/repo[@ref] | https://…zip | /local/dir> [--trust-node-code]
-                                       Add an adapter source: a pack of ours, or OpenCLI
-                                       adapters/plugins (detected)
+  chrome-use site add <owner/repo | https://…zip | /local/dir>
+                                       Register a reviewed adapter source
   chrome-use site remove <source>      Remove an added source
   chrome-use site sources              List the sources
 
-An adapter extracts structured JSON from a site through its own API/DOM,
-in the site's real logged-in page — so it replaces a snapshot+click scrape
-with one call. Adapters ship in the official leeguooooo/chrome-use-sites pack
-and the community epiral/bb-sites pack; `update` syncs both. When Node.js 20+
-is on PATH, `update` also installs OpenCLI (jackwener/OpenCLI); otherwise it
-says it skipped OpenCLI and why (--json: "opencli": {"installed", "reason"}),
-and a missing name/command names the missing package. A `name/command`
-neither pack has runs through OpenCLI's own runtime over this session, marked
-"(opencli)" in `site list`. Ours always win on a shared name, and
-douyin/delete, douyin/update, twitter/delete, twitter/like, twitter/follow,
-bilibili/user-videos, bilibili/creator-stats and gemini/ask, read, history
-and detail are ours (chrome-use-sites), never OpenCLI's. OpenCLI is third-party and not maintained by chrome-use:
-each run prints a stderr note and --json adds maintainedBy: "opencli".
-Use it as a last resort; port account actions into chrome-use-sites.
-AGENT_BROWSER_SITES_NO_OPENCLI=1 turns OpenCLI off.
-Bundled wechat-channels/publish and douyin/publish default to --cover-mode review:
+Adapters execute in the logged-in page. This fork has no default sources,
+automatic sync or OpenCLI runtime. Inspect the source before importing it.
+When installed, compatible wechat-channels/publish and douyin/publish default to --cover-mode review:
 no adapter runs until the cover decision is explicit. WeChat --manual true or
 --draft true prepares the form; --cover-mode keep accepts the upstream platform
 choice. Douyin --cover <image> remains supported; upload mode requires it.
-Unsupported OpenCLI AI/frame/dual-cover args are refused. Added sources keep their schema.
 Native adapters opting in with coverFrame metadata accept --cover-mode frame:1.5
 --cover-video ./clip.mp4 --cover-output ./frame.png. FFmpeg extracts locally;
 outputs are retained and never overwritten. Near-black/uniform frames stop for
 review; --allow-dark-cover true explicitly accepts one with a new output path.
 The adapter still verifies uploaded previews. This does not invoke platform AI.
 
-
-OpenCLI sources: `site add` also takes OpenCLI-format adapters (an OpenCLI
-plugin repo, a zip, or a local dir such as ~/.opencli/clis); `.js` modules
-calling cli() from @jackwener/opencli, and `.ts` ones on Node 22.13+. They
-run as Node code with your user's permissions, unlike our adapters, which
-run in the page. A local dir is added as is. A remote one is pinned to the
-commit (zip: its SHA-256) you trust: at a terminal `site add` lists its
-modules and asks; otherwise it needs --trust-node-code. Agents: show the
-user the source and ask before passing it. `site update` re-copies local
-dirs and never moves a pin; `site add` again to review a newer version.
-Their commands show as "(opencli: <source>)" in `site list`; ours still win
-a shared name, then added OpenCLI sources, then the OpenCLI package.
-YAML-only plugins aren't supported (OpenCLI dropped YAML in 1.8).
 
 The spec is always `name/command`. `site` alone, or a wrong spec, prints a
 one-line usage and points you at `site list`.
@@ -7064,7 +6884,6 @@ and tests on an SSH host, load core/development. Prefer the usage guide over
   skills path [name]           Print skill directory path
 
 Core Commands:
-  mobile serve [--bind IP:PORT]  Start the paired-phone gateway (default 127.0.0.1:17345)
                              Unavailable IP: wait/retry in 1–60s, without changing
                              the address. Ready only after bind; other errors fail.
   open <url>                 Navigate to URL
@@ -7142,8 +6961,6 @@ Core Commands:
                              per-field status + inline validation errors
   friction [--json|--clear]  Local log of failed commands (what's painful to
                              drive) — local only, never uploaded
-  report [--note <t>] [--submit --yes]  Draft a redacted GitHub issue from it;
-                             files (or +1s an existing one) only with the user's OK
   screenshot [path]          Take screenshot (element: [selector] [path], or
                              [path] --selector <sel> in any order; auto-downscaled to ≤1200px long edge;
                              --max-width/--max-height/--scale to override; --annotate
@@ -7180,7 +6997,7 @@ Core Commands:
   browsers [--who <domain>]  List every Chrome profile (name, dir, account, connected,
                              default, this session); --who: which look signed in to a site
   connect --browser <name>   Connect one more Chrome profile (requests a window;
-                             one "Add to Chrome" click if the extension is missing)
+                             load the unpacked fork first)
   keep                       Leave the active tab for the user — exempt it from
                              auto-close/idle cleanup + remove it from the session
                              tab group (so scratch tabs get cleaned, this one stays)
@@ -7305,16 +7122,9 @@ Debug:
   console [--clear] [--limit N]  View console logs (--limit tails last N)
   errors [--clear]           View page errors
   highlight <sel>            Highlight element
-  inspect                    Open Chrome DevTools for the active page
   clipboard <op> [text]      Read/write clipboard (read, write, copy, paste)
 
-Inspect & Ask (run from inside an ocs agent session):
-  inspect link <url> [--root <dir>] [--path-scope </seg>]
-                             Send this site's Inspect & Ask requests to this session
-                             (exit 2: another target holds it; the user confirms in the browser)
-  inspect unlink <url> [--path-scope </seg>]
-                             Remove this session's link or pending claim for the URL
-  inspect list               Show linked scopes and pending claims
+
 
 Streaming:
   stream enable [--port <n>] Start runtime WebSocket streaming for this session
@@ -7388,7 +7198,7 @@ Agent loop (experimental):
                              treat it as sensitive.
 
 Site adapters:  turn a website into a structured-data CLI (runs as you, in your tab)
-  site update                Fetch the community + official packs and configured extras
+  site update                Import explicitly configured adapter sources
   site list                  List installed adapters (name/cmd)
   site info <name>/<cmd>     Show an adapter's @meta (args, domain, capabilities)
   site info <name>           Show every adapter in one pack with its args and usage
@@ -7397,7 +7207,7 @@ Site adapters:  turn a website into a structured-data CLI (runs as you, in your 
                              Positional args fill declared args in order; --key value overrides
   site sources               List built-in default sources and configured extras
   site add|remove <source>   Manage extra GitHub repo, .zip URL, or local-dir sources
-                             (ours or OpenCLI's; remote OpenCLI code: --trust-node-code)
+                             Sources are fetched only by explicit manual import.
 
 Auth Vault:
   auth save <name> [opts]    Save auth profile (--url, --username, --password/--password-stdin)
@@ -7422,8 +7232,8 @@ Sessions:
     --wait / --until-url|--until-text|--until-gone <…>
                              Block until the user is done, take it back, print the change
     --until-change           Return once the page moved and settled; the user keeps it
-    --note <text>            What the user should do (shown in the side panel)
-  session done               (human) Mark the handed-off step finished (or Done in the side panel)
+    --note <text>            What the user should do (included in the handoff output)
+  session done               (human) Mark the handed-off step finished
   session resume             Return control to the agent
   session stop [name]        Stop one session daemon (default: current) — graceful,
                              closes the tabs it created
@@ -7469,10 +7279,6 @@ Chat (AI):
   chat                       Start interactive chat (REPL mode when stdin is a TTY)
   Options: --model <name>, -v/--verbose, -q/--quiet
 
-Dashboard:
-  dashboard [start]          Start the dashboard server (default port: 4848)
-  dashboard start --port <n> Start on a specific port
-  dashboard stop             Stop the dashboard server
 
 MCP:
   mcp                         Run a stdio MCP server (JSON-RPC) exposing a
@@ -7485,15 +7291,8 @@ MCP:
 Setup:
   install                    Install browser binaries
   install --with-deps        Also install system dependencies (Linux)
-  extension install          Guided setup for driving your real Chrome. On macOS it
-                             offers a policy profile that installs the extension into
-                             every profile silently — that also puts Chrome in
-                             "managed by your organization" mode, which locks the
-                             "Use secure DNS" setting and removes the extension's
-                             manual update/remove buttons. --no-profile skips it (Web
-                             Store route instead); --all-profiles opens the Store page
-                             in each profile; --no-open writes the policy without
-                             queueing it.
+  extension install          Register the native host for the unpacked fork.
+                             Load the extension manually (docs/fork/README.md).
                              On macOS/Linux, also registers running Chromium-family
                              browsers of the current user with existing --user-data-dir=<path>
                              directories. Discovered-directory failures warn and skip;
@@ -7509,75 +7308,11 @@ Setup:
                              ~/.chrome-use/custom-host-dirs.json for status and uninstall,
                              even with Chrome stopped. Recording failures warn that
                              uninstall may leave manifests behind.
-                             Registration is not a connection: reopen the side panel in
-                             that Chrome or wait for automatic extension reconnection.
-  extension status           Host/relay/extension versions, driving profile, per-profile
-                             coverage, and what the install policy currently costs
-                             The extension toolbar opens its agent side panel when
-                             Chrome confirms support; otherwise it keeps the setup
-                             popup. Settings remain accessible in the side panel.
-                             If Codex closes before initialization, run its executable
-                             with app-server --listen stdio:// to see startup errors.
-                             Panel replies preserve fenced code; use longer outer
-                             fences around examples containing shorter fences.
-                             Closing fences use the same character, at least the
-                             opening length, with only trailing whitespace.
-                             The panel supports /skill selection, profile skill imports,
-                             up to five image attachments, conversation tool/effort/tier
-                             overrides and scheduled prompts. Schedules use host-local
-                             times and isolated background sessions; active/unconfirmed
-                             runs are never overlapped or replayed. See real-chrome docs.
-                             Side panel menu > Language follows Chrome or selects one of 12 languages.
-                             Side panel menu > Theme: System, Stellar still or motion.
-                             Ctrl/Cmd+K searches history. @ inserts a tab link.
-                             Expand queue rows to move them or send one while idle.
-                             Queued messages support verified edit/remove; long
-                             previews load in full before edits. Lost replies are
-                             unconfirmed and never automatically replayed.
-                             Stop & send (Ctrl/Cmd+Enter) waits for confirmed stop
-                             before priority sending; ordinary queues remain paused.
-                             New panel messages after failure/interruption start in the
-                             same chat/model; older queued messages remain paused.
-                             In /resume, changing agent/search clears old choices.
-                             Enter selects only a current result; loading, unavailable
-                             or empty results cannot open or resume an old session.
-                             Agent/search changes or closing also invalidate old
-                             confirmations and resume responses; sent host requests
-                             may still finish without blocking fresh selections.
-                             Read CLI models fetches bounded CLI metadata without
-                             a prompt; account reports do not verify model access.
-                             Task notifications focus the conversation tab
-                             and the window that contains it, even before the current
-                             window is known; a bound tab takes precedence.
-                             Metadata probes use owned process groups or Windows jobs.
-                             Unconfirmed sends offer explicit same-ID retry or warning
-                             reset; reset does not cancel possible delivery. Idle old
-                             agent services exit before replacement; active work can
-                             still be read/stopped. Custom programs use absolute paths.
-                             Failed panel turn alerts retry on later worker polls.
-                             Disabled or already-viewed turns stay suppressed, even
-                             if notification creation fails after acknowledgement.
-                             Browser-tool approvals preview arguments and allow one
-                             call. Replies remain pending until backend confirmation.
-                             Panel conversation menu: Initial page opens the first
-                             recorded URL; Final page opens the latest recorded URL.
-                             Initial page follows Chrome tab replacements without
-                             changing the saved final address.
-                             Missing initial addresses are reported, never guessed.
-                             Delete conversation requires confirmation; stop first.
-                             Deletion reports saved page address cleanup failures.
-                             Confirmed busy Codex threads continue in a verified copy before dispatch.
-                             Failed messages are never replayed by the copy.
-                             Agent panel chats, configuration writes, skills, images,
-                             options and schedules support macOS/Linux/Windows.
-                             Legacy read-only Windows hosts require a CLI upgrade.
-                             Extension 0.5.48 adds guarded native user-tab grouping
-                             for Thermo; session ownership rules remain unchanged.
-                             Inspect & Ask (shortcut Alt+Shift+C, off by default):
-                             pick page elements and send a request with source
-                             file:line and screenshots through ocs to the agent
-                             session bound to that site; never replayed. Context:
-                             ~/.chrome-use/inspect. Docs: chrome-use.leeguoo.com/en/inspect.html
+                             Reload the unpacked extension to reconnect.
+  extension status           Host and relay status, version and driving profile
+                             The toolbar opens the connection popup. Site approvals
+                             are managed in the extension. The agent side panel,
+                             mobile gateway and Inspect & Ask are disabled.
   extension uninstall        Remove the native-messaging host (+ tells you how to drop
                              the policy profile and leave managed mode)
   extension call <ns.method> [json-args]
@@ -7596,7 +7331,6 @@ Setup:
                              Read-only page report for leak hunting (JSON schema 1):
                              every page, owner, stale relay records, extension version;
                              --measure adds heap/nodes/listeners, --watch leak classes
-  dashboard start            Start the observability dashboard
   profiles                   List available Chrome profiles
 
 Snapshot Options:
@@ -7700,7 +7434,7 @@ Options:
   --content-boundaries       Wrap page output in boundary markers with an untrusted-content
                              notice (or AGENT_BROWSER_CONTENT_BOUNDARIES). Off by default in
                              the CLI (piped output stays the page's bytes); on by default in
-                             `chrome-use mcp` and the agent panel
+                             `chrome-use mcp`
   --max-output <chars>       Truncate page output to N chars (or AGENT_BROWSER_MAX_OUTPUT)
   --allowed-domains <list>   Restrict navigation domains (or AGENT_BROWSER_ALLOWED_DOMAINS)
   --action-policy <path>     Action policy JSON file (or AGENT_BROWSER_ACTION_POLICY); its "sites" block sets per-site allow/deny/confirm
@@ -7865,19 +7599,12 @@ Environment:
   AGENT_BROWSER_SCREENSHOT_QUALITY JPEG quality 0-100
   AGENT_BROWSER_SCREENSHOT_FORMAT Screenshot format: png, jpeg
   AI_GATEWAY_URL                 Vercel AI Gateway base URL (default: https://ai-gateway.vercel.sh)
-  AI_GATEWAY_API_KEY             API key for the AI Gateway (enables chat command and dashboard AI chat)
+  AI_GATEWAY_API_KEY             API key for the AI Gateway (enables the chat command)
   AI_GATEWAY_MODEL               Default AI model (default: anthropic/claude-sonnet-4.6, or --model flag)
 
-Source checkout Git hook (not CLI settings):
-  CHROME_USE_CLAWHUB_SYNC=1      Opt in to ClawHub sync during git push (default: off)
-  SKIP_CLAWHUB_SYNC=1            Skip sync even when opted in; failures never block push
-  Example: CHROME_USE_CLAWHUB_SYNC=1 git push
-
-Install:
-  npm install -g chrome-use           # npm
-  brew install chrome-use             # Homebrew
-  cargo install chrome-use            # Cargo
-  chrome-use install                  # Download Chrome (first time)
+Fork setup:
+  Manual CLI installation, updates and rollback: docs/fork/README.md
+  chrome-use install                  # Download a browser for an isolated session
 
 Examples:
   chrome-use open example.com

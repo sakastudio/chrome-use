@@ -294,7 +294,7 @@ pub(super) fn check(checks: &mut Vec<Check>) {
                         source.display()
                     ),
                 )
-                .with_fix("rules are ignored rather than guessed at — upgrade chrome-use"),
+                .with_fix("rules are ignored; see docs/fork/README.md for manual updates"),
             );
         }
         (None, None) => {

@@ -138,8 +138,7 @@ impl Manager {
     fn missing(self) -> &'static str {
         match self {
             Self::Bitwarden => {
-                "auth login --bwu needs bitwarden-use (bwu) on PATH. Install it with: curl -fsSL \
-                 https://raw.githubusercontent.com/leeguooooo/bitwarden-use/main/install.sh | sh"
+                "auth login --bwu requires a user-installed bitwarden-use (bwu) on PATH. See the prerequisites in the bundled core/authentication guide."
             }
             Self::OnePassword => {
                 "auth login --1password needs the 1Password CLI (`op`) on PATH, signed in \
@@ -1140,7 +1139,7 @@ fn login_child_outcome(p: &Prepared, response: &crate::connection::Response) -> 
     }
     if let Some(data) = response.data.as_ref() {
         if data["confirmation_required"] == true {
-            return Err(format!("login awaits confirmation {} for {}. Ask the user to approve in the chrome-use side panel, then run confirm in the same session; do not report a completed login.", data["confirmation_id"].as_str().unwrap_or(""), data["site"].as_str().unwrap_or(&p.host)));
+            return Err(format!("login awaits confirmation {} for {}. Ask the user to approve in the extension popup, then run confirm in the same session; do not report a completed login.", data["confirmation_id"].as_str().unwrap_or(""), data["site"].as_str().unwrap_or(&p.host)));
         }
         if let Some(needs) = data["needs"].as_str() {
             return Err(format!(

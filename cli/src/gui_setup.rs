@@ -181,7 +181,7 @@ impl Done {
         if zh {
             "chrome-use 已装好。\n\n回到 Chrome，打开 chrome-use 侧边栏，它会自己连上。这个安装窗口和磁盘映像可以关掉了。".to_string()
         } else {
-            "chrome-use is installed.\n\nGo back to Chrome and open the chrome-use side panel; it connects on its own. You can close this window and eject the disk image.".to_string()
+            "chrome-use is installed.\n\nGo back to Chrome and open the extension popup; it connects on its own. You can close this window and eject the disk image.".to_string()
         }
     }
 }
@@ -192,18 +192,18 @@ fn failure_message(error: &str) -> String {
         .unwrap_or_default();
     if crate::connect::ui_zh() {
         format!(
-            "chrome-use 没装好：{error}\n\n可以改用终端安装：\ncurl -fsSL https://raw.githubusercontent.com/leeguooooo/chrome-use/main/install.sh | sh\n\n日志：{log}"
+            "chrome-use 没装好：{error}\n\n请参照 fork 的手动安装指南 docs/fork/README.md\n\n日志：{log}"
         )
     } else {
         format!(
-            "chrome-use could not finish setting up: {error}\n\nInstall from a terminal instead:\ncurl -fsSL https://raw.githubusercontent.com/leeguooooo/chrome-use/main/install.sh | sh\n\nLog: {log}"
+            "chrome-use could not finish setting up: {error}\n\nFollow the fork’s manual setup guide at docs/fork/README.md\n\nLog: {log}"
         )
     }
 }
 
 fn setup(extra_install_args: &[String], log: &mut Log) -> Result<Done, String> {
     if !cfg!(target_os = "macos") {
-        return Err("the double-click setup is for macOS; use install.sh or install.ps1".into());
+        return Err("follow the fork’s manual setup guide at docs/fork/README.md".into());
     }
     let exe = std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))?;
     let exe = exe.canonicalize().unwrap_or(exe);

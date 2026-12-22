@@ -1788,7 +1788,7 @@ pub(crate) fn stale_note(
 }
 
 pub fn newer_extension_hint(live: &str, bundled: &str) -> String {
-    format!("extension {live} is newer than this CLI expects ({bundled}): run `chrome-use upgrade`")
+    format!("extension {live} is newer than this CLI expects ({bundled}). See the manual fork update guide: {}", crate::fork_policy::GUIDE_URL)
 }
 
 pub fn ext_version_line_for_install(
@@ -6344,7 +6344,7 @@ printf '%s\000' "$HOME" "${CHROME_USE_RELAY_DIR-__unset__}" "$@"
     fn relay_version_skew_wording_uses_install_metadata() {
         let newer = ext_version_line_for_install("0.5.31", "0.5.30", None, Some("normal"));
         assert!(newer.contains("newer than this CLI expects (0.5.30)"));
-        assert!(newer.contains("chrome-use upgrade"));
+        assert!(newer.contains(crate::fork_policy::GUIDE_URL));
         assert!(!newer.contains("unpacked"));
         assert!(
             ext_version_line_for_install("0.5.31", "0.5.30", None, Some("development"))

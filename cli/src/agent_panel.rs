@@ -52,22 +52,12 @@ mod windows;
 /// Panel-only MCP tools receive their caller from the host-generated server
 /// environment. Tool arguments cannot select another profile or conversation.
 pub(crate) fn panel_mcp_context() -> Option<(String, String)> {
-    let profile = std::env::var("CHROME_USE_PANEL_PROFILE").ok()?;
-    let caller = std::env::var("CHROME_USE_PANEL_CONVERSATION").ok()?;
-    if profile.is_empty()
-        || profile.len() > 80
-        || !profile
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-        || uuid::Uuid::parse_str(&caller).is_err()
-    {
-        return None;
-    }
-    Some((profile, caller))
+    // This fork does not bind MCP sessions to a panel, including old services.
+    None
 }
 pub(crate) fn call_panel_mcp(tool: &str, arguments: &Value) -> Result<Value, String> {
     let (profile, caller) = panel_mcp_context()
-        .ok_or("This tool is available only in a bound agent-panel conversation")?;
+        .ok_or(crate::fork_policy::PANEL)?;
     let mut params = arguments
         .as_object()
         .cloned()

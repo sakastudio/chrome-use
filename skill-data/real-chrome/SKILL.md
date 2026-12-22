@@ -1,7 +1,7 @@
 ---
 name: real-chrome
 description: Drive the user's real, already-open logged-in Chrome via the chrome-use extension + native messaging relay (no debug port). Use for connecting to the user's live Chrome, multi-profile selection (browsers/--browser), relay-drop recovery, OAuth/SSO cross-process handoff, strict multi-agent tab-group isolation, adopting an existing tab, anti-detection ranking, silent background operation, --humanize behavioural stealth, and Cloudflare cf-status. Load when the task needs the user's real session rather than a launched browser.
-allowed-tools: Bash(chrome-use:*), Bash(npx chrome-use:*)
+allowed-tools: Bash(chrome-use:*)
 ---
 
 # chrome-use — Real Chrome (Extension)
@@ -12,22 +12,7 @@ Drive the user's *live*, already-open, logged-in Chrome window through the exten
 
 When the task needs the user's *live* logged-in window (their real session, the
 window they're looking at — not a fresh browser), use the extension connect flow.
-One-time setup:
-1. `chrome-use extension install` — registers the native-messaging host.
-2. Install the **chrome-use** extension. Easiest (and restart-stable):
-   the **Chrome Web Store**, one-click *Add to Chrome*:
-   <https://chromewebstore.google.com/detail/chrome-use/knfcmbamhjmaonkfnjhldjedeobeafmk>
-   (Dev fallback: `chrome://extensions` → Developer mode → *Load unpacked* →
-   `extensions/ab-connect`. Load-unpacked can be disabled on Chrome restart, so
-   prefer the Store build for unattended setups.)
-
-> **macOS: the "silent, all profiles" policy makes Chrome managed.** Approving
-> the configuration profile `extension install` offers puts Chrome in "managed by
-> your organization" mode — which locks the "Use secure DNS" (DoH) setting (#187)
-> and strips the extension's manual update/remove buttons (#186). Use
-> `chrome-use extension install --no-profile` to never write it, or
-> `profiles remove -identifier com.leeguoo.chrome-use.connect` to undo it (Chrome
-> then uninstalls the policy-installed extension — re-add it from the Store).
+For installation, updates and rollback, follow the fork guide at https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md . Use a reviewed revision and the local scripts in `scripts/fork/`.
 
 ## Site rules and profile selection
 
@@ -84,21 +69,8 @@ desktop knows which session owns it. If a launched session needs more:
 - **A specific unpacked extension in the test profile** →
   `--launch --args "--load-extension=<dir>"`.
 
-**If you DO hit the "Allow remote debugging?" dialog**, don't keep retrying (every
-attempt re-pops it). One of two things is true:
-
-1. **You're on a stale build.** The relay-preference that avoids this dialog has
-   shipped for many releases — if you still hit it, your `chrome-use` is old.
-   Upgrade and retry:
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/leeguooooo/chrome-use/main/install.sh | sh
-   ```
-   If `which -a chrome-use` shows more than one install, an old **npm/pnpm**
-   copy (the npm registry lags behind — GitHub Releases are the source of truth)
-   may be shadowing the upgraded one; remove the stale copy
-   (`npm rm -g chrome-use` / `pnpm rm -g chrome-use`) so the `install.sh` build
-   wins. A tool that bundles its *own* pinned copy needs that copy upgraded too.
-2. **The extension relay is offline.** Check the selected profile as follows.
+If Chrome asks to allow remote debugging, stop retrying and verify that the
+intended profile has the unpacked extension and uses the fork CLI.
 
 **Diagnose an offline relay.** Run `chrome-use status` for the Chrome process,
 native host registration and live relay. Run `chrome-use browsers` to find
@@ -113,8 +85,8 @@ If its port already accepts connections, it waits without opening another window
    is unknown, check whether Chrome is open.
 2. **Host registration or pairing needs repair.** Check the extension popup
    in that profile. If it says **Not paired**, or the host registration is
-   missing or unhealthy, run `chrome-use extension install --all-profiles`.
-   Fully quit Chrome, reopen that profile, then check `chrome-use browsers`.
+   missing or unhealthy, use the fork’s host registration procedure.
+   Reload the unpacked extension in that profile, then check `chrome-use browsers`.
 3. **Paired, still offline.** Open the popup to wake the extension, or reload
    it at `chrome://extensions`. Verify that the profile is connected before
    resuming the session. An offline relay alone cannot identify a sleeping

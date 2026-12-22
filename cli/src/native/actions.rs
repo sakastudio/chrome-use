@@ -3425,7 +3425,7 @@ async fn execute_command_inner(cmd: &Value, state: &mut DaemonState) -> Value {
             "read" => handle_read(cmd, state).await,
             "url" => handle_address_url(state).await,
             "cdp_url" => handle_cdp_url(state),
-            "inspect" => handle_inspect(state).await,
+            "inspect" => Err(crate::fork_policy::PANEL.into()),
             "title" => handle_title(state).await,
             "content" => handle_content(state).await,
             "evaluate" => handle_evaluate(cmd, state).await,

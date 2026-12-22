@@ -2,7 +2,7 @@
 
 On the extension relay, agent tabs open in the background of the user's own
 window, in the tab group of the project the session works on, titled
-`✦ <project>`. The project is the side panel conversation's project folder,
+`✦ <project>`. The project comes from the session's configuration,
 else the git repository around the working directory, else the working
 directory, so two terminals in one repository share one group. A title
 another project already uses gets its parent folder added, once. With no

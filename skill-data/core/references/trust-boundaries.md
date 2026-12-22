@@ -132,7 +132,7 @@ attribute or snapshot label and the kind of payment cue. In JSON this is in
 `description`; the policy `reason` remains `payment_input`. That description
 is sufficient to report a suspected misclassification.
 
-- `approval: user`: only the user can approve, in the chrome-use side panel,
+- `approval: user`: only the user can approve, through the extension approval interface,
   notification or options page (Allow once / Always allow on this site /
   Decline). The notification's own Allow once and Decline buttons answer it
   in one click. Check every action's exit code: a code 3 you did not read

@@ -13,12 +13,12 @@ description: >-
   diagnostics, multi-session workflows, Electron apps, Slack, Vercel Sandbox,
   and AWS Bedrock AgentCore. 中文触发：搜一下、联网查、打开或读取链接、抓数据、
   登录后操作、网页自动化、填表、截图、测试网页、小红书、微博、推特、知乎。
-allowed-tools: Bash(chrome-use:*), Bash(npx chrome-use:*)
+allowed-tools: Bash(chrome-use:*)
 ---
 
 # chrome-use
 
-Docs: https://chrome-use.leeguoo.com/en/ · Source: https://github.com/leeguooooo/chrome-use
+Fork source: https://github.com/sakastudio/chrome-use
 
 This is the discovery entry point. Load the installed binary's usage guide
 before browser commands:
@@ -37,29 +37,9 @@ When the task is finished, end it with `chrome-use done`, adding
 a result to act on, a login left for them). Decide this yourself; never ask
 the user which tabs to close. Everything else you opened is closed.
 
-If `chrome-use` is missing, install the GitHub Release binary, then load core:
+If the fork CLI is missing or needs replacement, ask the user to follow the manual
+setup guide.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/leeguooooo/chrome-use/main/install.sh | sh
-```
+https://github.com/sakastudio/chrome-use/blob/hardened/docs/fork/README.md
 
-On Windows, in PowerShell:
-
-```powershell
-irm https://raw.githubusercontent.com/leeguooooo/chrome-use/main/install.ps1 | iex
-```
-
-The CLI bundles its workflow documentation. Upgrading the binary updates that
-content; `chrome-use skills update` refreshes this installed discovery entry.
-Use `chrome-use skills list` to discover specialized guides.
-
-## Upgrade
-
-When any `chrome-use` command prints `chrome-use X is available`, tell the user
-and offer to run `chrome-use upgrade` (it updates the CLI and this skill).
-Check without changing anything: `chrome-use upgrade --check`. The user may
-also just say "升级 chrome-use" / "upgrade chrome-use".
-
-If the skill came from somewhere `upgrade` can't refresh:
-- Claude Code plugin: `claude plugin update chrome-use@leeguooooo-plugins`
-- Whole family: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/plugins/main/upgrade-use-family.sh | sh`
+Use `chrome-use skills list` for the guides bundled with the installed binary.
