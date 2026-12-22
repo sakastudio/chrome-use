@@ -1,5 +1,6 @@
 use include_dir::{include_dir, Dir};
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,9 +10,7 @@ use crate::color;
 
 pub(crate) mod install;
 
-/// Skill content compiled into the binary so `skills get` works on a
-/// single-binary install (GitHub Release / install.sh), where there is no
-/// adjacent `skills/` or `skill-data/` on disk the way an npm install has.
+/// The CLI ships its own copy of both guide trees.
 static EMBEDDED_SKILLS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../skills");
 static EMBEDDED_SKILL_DATA: Dir = include_dir!("$CARGO_MANIFEST_DIR/../skill-data");
 
@@ -31,7 +30,7 @@ struct SkillInfo {
     dir: PathBuf,
     /// When true, the skill is omitted from `skills list` and `skills get --all`
     /// but can still be fetched by name via `skills get <name>`. Used for
-    /// bootstrap stubs that exist for external tooling (e.g. `npx skills add`)
+    /// bootstrap stubs that exist for external agents
     /// but aren't the intended entry point for agents already inside the CLI.
     ///
     /// Derived from which directory the skill was discovered in, NOT from
@@ -44,7 +43,7 @@ struct SkillInfo {
 
 /// Skill content is split across two directories:
 ///
-/// - `skills/` — discovery stubs (picked up by `npx skills add`). Hidden from
+/// - `skills/` — discovery stubs. Hidden from
 ///   `skills list` and `skills get --all` inside the CLI by virtue of living
 ///   here, since they exist only to redirect external agents to
 ///   `skills get core`; the installed stub must explicitly perform this handoff
@@ -55,18 +54,14 @@ struct SkillInfo {
 ///   details, reading, connection and adapter details are retrieved as
 ///   `core/<reference>`.
 ///
-/// Both are shipped in the npm package and searched by `discover_skills`.
+/// Both are searched by `discover_skills`.
 const SKILL_DIRS: &[&str] = &["skills", "skill-data"];
 
 /// The stub directory from [`SKILL_DIRS`]. Skills found here are hidden inside
 /// the CLI (see [`SkillInfo::hidden`]).
 const STUB_SKILL_DIR: &str = "skills";
 
-/// Extract the binary-embedded skill content to a per-version cache dir on
-/// first use, returning a package root that contains `skills/` and
-/// `skill-data/`. Fallback for single-binary installs (GitHub Release /
-/// install.sh) that have no on-disk skill directories. Version-stamped so an
-/// upgraded binary re-extracts fresh content.
+/// Extract a package root containing the bundled `skills/` and `skill-data/`.
 fn embedded_skills_root() -> Option<PathBuf> {
     let dir_name = concat!("fork-skills-", env!("CARGO_PKG_VERSION"));
     if let Some(root) = dirs::cache_dir()
@@ -117,22 +112,26 @@ fn extract_embedded(base: PathBuf, reuse: bool) -> Option<PathBuf> {
     base.join("skills").is_dir().then_some(base)
 }
 
-/// Version plus a cheap digest of the embedded skill trees (file count and
-/// total bytes). Walks the in-memory `Dir`, so it costs no I/O.
+/// Identify the guide contents even when a rebuild keeps the version and file sizes.
 fn embedded_fingerprint() -> String {
-    fn walk(dir: &Dir, files: &mut usize, bytes: &mut usize) {
-        for f in dir.files() {
-            *files += 1;
-            *bytes += f.contents().len();
+    fn hash_tree(dir: &Dir, digest: &mut Sha256) {
+        for file in dir.files() {
+            let path = file.path().as_os_str().as_encoded_bytes();
+            let content = file.contents();
+            digest.update(path.len().to_le_bytes());
+            digest.update(path);
+            digest.update(content.len().to_le_bytes());
+            digest.update(content);
         }
-        for d in dir.dirs() {
-            walk(d, files, bytes);
+        for child in dir.dirs() {
+            hash_tree(child, digest);
         }
     }
-    let (mut files, mut bytes) = (0usize, 0usize);
-    walk(&EMBEDDED_SKILLS, &mut files, &mut bytes);
-    walk(&EMBEDDED_SKILL_DATA, &mut files, &mut bytes);
-    format!("{}:{files}:{bytes}", env!("CARGO_PKG_VERSION"))
+    let mut digest = Sha256::new();
+    hash_tree(&EMBEDDED_SKILLS, &mut digest);
+    digest.update(b"skill-data");
+    hash_tree(&EMBEDDED_SKILL_DATA, &mut digest);
+    format!("{:x}", digest.finalize())
 }
 
 /// Collect all skill directories to search, respecting the env var override.

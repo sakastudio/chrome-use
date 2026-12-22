@@ -38,6 +38,8 @@ fn ensure_dashboard_dir() {
 }
 
 fn main() {
+    println!("cargo:rerun-if-changed=../skills");
+    println!("cargo:rerun-if-changed=../skill-data");
     ensure_dashboard_dir();
     embed_extension_version();
     generate_protocol();
