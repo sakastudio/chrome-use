@@ -1,5 +1,9 @@
 # chrome-use
 
+> [!IMPORTANT]
+> この fork の導入・更新は [手動導入ガイド](docs/fork/README.md) の手順で行ってください。
+> 以下は上流版の説明です。インストールコマンドや Chrome ウェブストアの案内は上流版に切り替える場合に使います。
+
 **English** · [简体中文](README.zh.md)
 
 <p align="center">
